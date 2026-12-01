@@ -18,7 +18,7 @@ from servicing.gateway.core import BackendError
 from servicing.rules.foreclosure import foreclosure_terms
 from servicing.rules.prepayment import PrepaymentParams, part_prepayment_terms
 from servicing.tools.base import Card, NoArgs, Proposal, Source, ToolDeps, ToolResult, ToolSpec, ToolStatus
-from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, source
+from servicing.tools.common import CodeStep, clause_notes, clause_or_none, clause_source, clause_status, source
 
 
 class PrepaymentArgs(BaseModel):
@@ -271,8 +271,8 @@ async def propose_part_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolR
         else "keeping your tenure and lowering the EMI"
     )
     cost = "free of charge" if terms.charge == 0 else f"with a charge of {format_inr(terms.charge)}"
-    otp = deps.pack.requires_otp("part_prepayment")
-    code_step = f" I'll then send a code to your mobile ending {profile.mobile_last4}." if otp else ""
+    # The mobile comes from the profile fetched above (also needed for the mandate account).
+    code = CodeStep(deps.pack.requires_otp("part_prepayment"), profile.mobile_last4)
     proposal = Proposal(
         action="part_prepayment",
         account_id=loan.loan_id,
@@ -290,16 +290,16 @@ async def propose_part_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolR
             ["Option", MODE_LABELS[args.mode]],
             ["Charge", charge],
             ["Paid from", f"EMI mandate account ending {profile.mandate_last4}"],
-        ]
-        + ([["Verification", f"Code to mobile ending {profile.mobile_last4}"]] if otp else []),
+            *code.rows,
+        ],
         # Spoken as well as shown: it avoids the words a reply would use ("yes", "no", "go ahead"),
         # which the voice echo guard would otherwise take for the bot's own voice.
         prompt=(
             f"I'll place a part-prepayment of {format_inr(args.amount)} on loan {loan.loan_id}, {effect}, {cost}. "
-            f"Shall I submit it?{code_step}"
+            f"Shall I submit it?{code.prompt}"
         ),
-        requires_otp=otp,
-        otp_to=profile.mobile_last4 if otp else None,
+        requires_otp=code.required,
+        otp_to=code.mobile_last4 if code.required else None,
     )
     return ToolResult(
         status=clause_status(clause),

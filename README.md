@@ -74,6 +74,7 @@ make voice-check  # headless voice run against a running app: synthesized speech
 ## Architecture and decisions
 - [Architecture and write-up](docs/architecture.md): diagrams, key decisions, failure modes, latency summary, production path, what was cut
 - [Decision log](docs/decisions/README.md): ADRs 0001–0012
+- [Demo script](docs/demo.md): the live walkthrough, and where likely new requirements land in the code
 
 ## Latency
 See [docs/latency.md](docs/latency.md).

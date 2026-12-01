@@ -15,7 +15,7 @@ from servicing.gateway.core import BackendError
 from servicing.rules.waiver import FeeWaiverParams, WaiverReview, review_fee_waiver
 from servicing.statements import compare_statements
 from servicing.tools.base import Card, NoArgs, Proposal, ToolDeps, ToolResult, ToolSpec, ToolStatus
-from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, source
+from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, code_step, source
 
 CATEGORY_LABELS = {"purchases": "Purchases", "fees": "Fees", "interest": "Finance charges", "taxes": "GST"}
 REVIEW_TEXT = {
@@ -267,7 +267,7 @@ async def propose_fee_reversal(args: FeeArgs, deps: ToolDeps) -> ToolResult:
 
     total = round(fee.amount + fee.gst, 2)
     period = FeeWaiverParams.model_validate(clause.params).period_months
-    otp = deps.pack.requires_otp("fee_reversal")
+    code = await code_step(deps, "fee_reversal")
     proposal = Proposal(
         action="fee_reversal",
         account_id=card.card_id,
@@ -286,14 +286,16 @@ async def propose_fee_reversal(args: FeeArgs, deps: ToolDeps) -> ToolResult:
             ["Fee", f"{fee.description}, charged {format_date(fee.charged_on)}"],
             ["Reversal", f"{format_inr(fee.amount)} + {format_inr(fee.gst)} GST = {format_inr(total)}"],
             ["Grounds", f"Goodwill waiver, once in {period} months ({review.clause_id})"],
+            *code.rows,
         ],
         # Spoken as well as shown; worded without "yes", "no" or "go ahead" (see the echo guard).
         prompt=(
             f"I'll request a reversal of the {format_inr(fee.amount)} late payment fee and the {format_inr(fee.gst)} "
             f"GST on it, {format_inr(total)} in all, on your card ending {card.last4}. This uses your one goodwill "
-            f"waiver for {period} months. Shall I submit it?"
+            f"waiver for {period} months. Shall I submit it?{code.prompt}"
         ),
-        requires_otp=otp,
+        requires_otp=code.required,
+        otp_to=code.mobile_last4,
     )
     return ToolResult(
         status=clause_status(clause),

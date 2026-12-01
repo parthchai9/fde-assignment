@@ -24,7 +24,7 @@ _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augu
            "november", "december"]  # fmt: skip
 _ID = re.compile(r"\b[A-Z]{1,5}(?:-[A-Z0-9]+)*-[A-Z0-9]*\d[A-Z0-9]*\b")  # HL-20931, SR-10001, FEE-4417-2611
 _DATE_WORDS = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)? (" + "|".join(_MONTHS) + r")(?:,)? (\d{4})\b", re.IGNORECASE)
-_DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?=T\d|\b)")  # also the date part of a timestamp
 _NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s?(lakh|lac|crore)\b)?")
 _SCALE = {"lakh": 100_000, "lac": 100_000, "crore": 10_000_000}
 # Figures written as words are checked too ("two days", "twelve months", "twenty-five"). "One"

@@ -2,14 +2,20 @@
 code, idempotent submission, audit, and the cases where nothing must be submitted."""
 
 import asyncio
+import dataclasses
 
 import pytest
 
 from servicing.mocks.faults import FaultProfile
+from servicing.packs.model import ActionConfig
+from servicing.runtime.engine import Engine
+from servicing.runtime.scripted_llm import ScriptedLLM
+from servicing.runtime.turns import TurnRunner
+from servicing.tools.base import PackPolicy
 from servicing.tools.payments import DisputeArgs, propose_payment_dispute
 from servicing.voice.echo_guard import RecentBotSpeech, echo_score
 from servicing.voice.speech_text import to_speech
-from tests.conftest import Harness, make_backends, proposal_of
+from tests.conftest import PACKS, Harness, make_backends, make_flow, proposal_of
 
 
 async def propose_dispute(h: Harness) -> dict:
@@ -223,3 +229,32 @@ async def test_spoken_prompts_dont_swallow_the_customers_reply(h):
         recent.add(to_speech(prompt))
         for answer in ["yes", "no", "yes please", "go ahead", "yes go ahead", "sure", "okay", "cancel", "no thanks"]:
             assert echo_score(answer, recent.words()) < 0.6, (answer, prompt)
+
+
+async def test_requiring_a_code_for_disputes_is_config_only(backends):
+    """Turning `otp: true` on for an action in pack.yaml is enough: the question mentions the code,
+    the card says where it goes, and the dispute isn't submitted until the code is entered."""
+    loans = PACKS["loans"]
+    strict = dataclasses.replace(
+        loans,
+        config=loans.config.model_copy(
+            update={"actions": {**loans.config.actions, "payment_dispute": ActionConfig(otp=True)}}
+        ),
+        policy=PackPolicy(loans.policy.clauses, loans.policy.otp_actions | {"payment_dispute"}),
+    )
+    h = Harness(backends)
+    flow = make_flow(audit=h.audit)
+    h.runner = TurnRunner(
+        h.store, {"loans": Engine(ScriptedLLM(ttft_s=0), strict, actions=flow)}, backends.deps_for(), h.events, flow
+    )
+    await h.start()
+    await h.say("Did any of my payments fail?")
+    reply, events = await h.say("Please dispute that charge")
+    assert reply.endswith("Shall I submit it? I'll then send a code to your mobile ending 4821.")
+    proposal = proposal_of(events)
+    assert proposal["requires_otp"] and proposal["otp_to"] == "4821"
+
+    await h.say("yes")
+    assert await h.requests() == []  # nothing submitted before the code
+    reply, _ = await h.say("123456")
+    assert reply.startswith("Done. I've raised dispute SR-10001")

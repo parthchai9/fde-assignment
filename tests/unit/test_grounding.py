@@ -78,3 +78,8 @@ def test_figures_written_as_words_are_checked():
     g = grounded({"days_late": 2, "period_months": 12})
     assert g.unsupported("It arrived two days late; one waiver per twelve months.") == []
     assert g.unsupported("It arrived three days late.") == ["3"]
+
+
+def test_the_date_in_a_returned_timestamp_is_grounded():
+    g = grounded({"as_of": "2026-12-01T09:15:00+00:00"})
+    assert g.unsupported("Your balance as of 1 December 2026.") == []

@@ -12,7 +12,7 @@ from servicing.gateway.adapters.serviceops import ServiceRequest
 from servicing.gateway.core import BackendError
 from servicing.rules.charges import ChargeReview, review_bounce_charge
 from servicing.tools.base import Card, NoArgs, Proposal, ToolDeps, ToolResult, ToolSpec, ToolStatus
-from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, source
+from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, code_step, source
 
 VERDICT_TEXT = {
     "applies": "Charge applies",
@@ -124,6 +124,7 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
         )
 
     due = payment.due_date.isoformat()
+    code = await code_step(deps, "payment_dispute")
     proposal = Proposal(
         action="payment_dispute",
         account_id=loan.loan_id,
@@ -140,13 +141,15 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
             ["Payment", f"EMI due {format_date(due)}"],
             ["Charge", format_inr(payment.bounce_charge)],
             ["Grounds", f"{payment.failure_text} ({review.clause_id})"],
+            *code.rows,
         ],
         # Spoken as well as shown; worded without "yes", "no" or "go ahead" (see the echo guard).
         prompt=(
             f"I'll raise a dispute to reverse the {format_inr(payment.bounce_charge)} bounce charge on your EMI due "
-            f"{format_date(due)}, because the debit failed through an error at our end. Shall I submit it?"
+            f"{format_date(due)}, because the debit failed through an error at our end. Shall I submit it?{code.prompt}"
         ),
-        requires_otp=deps.pack.requires_otp("payment_dispute"),
+        requires_otp=code.required,
+        otp_to=code.mobile_last4,
     )
     return ToolResult(
         status=clause_status(clause),
