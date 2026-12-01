@@ -1,0 +1,9 @@
+docs/source/
+.env
+.venv/
+node_modules/
+__pycache__/
+*.wav
+*.mp3
+.claude/settings.local.json
+.DS_Store
