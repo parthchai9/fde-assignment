@@ -47,7 +47,6 @@ class EngineLLMService(LLMService):
         self,
         turns: TurnRunner,
         session_id: str,
-        fillers: dict[str, str],
         recent: RecentBotSpeech,
         **kwargs,
     ):
@@ -68,7 +67,6 @@ class EngineLLMService(LLMService):
         super().__init__(settings=unsupported, **kwargs)
         self._turns = turns
         self._session_id = session_id
-        self._fillers = fillers
         self._recent = recent
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
@@ -94,11 +92,11 @@ class EngineLLMService(LLMService):
                         spoken = True
                     self._recent.add(to_speech(ev.text))
                     await self._push_llm_text(ev.text)
-                elif isinstance(ev, ToolStarted) and not spoken and ev.name in self._fillers:
-                    # Fill the silence before a slow tool; spoken at once, outside sentence aggregation.
-                    filler = self._fillers[ev.name]
-                    self._recent.add(filler)
-                    await self.push_frame(TTSSpeakFrame(filler))
+                elif isinstance(ev, ToolStarted) and not spoken and ev.filler:
+                    # Fill the silence before a slow tool (the pack sets the phrase); spoken at
+                    # once, outside sentence aggregation.
+                    self._recent.add(ev.filler)
+                    await self.push_frame(TTSSpeakFrame(ev.filler))
                     spoken = True
         except SessionExpired:
             log.warning("voice turn for expired session %s", self._session_id)

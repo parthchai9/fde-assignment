@@ -29,6 +29,8 @@ class PendingAction(BaseModel):
 class Session(BaseModel):
     id: str
     customer_id: str
+    pack_id: str  # the active workflow pack (ADR-0007)
+    pack_ids: list[str]  # the packs this customer may switch to, from their products
     version: int = 0
     history: list[Message] = []
     pending_action: PendingAction | None = None
@@ -39,7 +41,7 @@ class VersionConflict(Exception):
 
 
 class SessionStore(Protocol):
-    async def create(self, customer_id: str) -> Session: ...
+    async def create(self, customer_id: str, pack_id: str, pack_ids: list[str] | None = None) -> Session: ...
     async def get(self, session_id: str) -> Session | None: ...
     async def save(self, session: Session) -> Session: ...
 
@@ -50,8 +52,8 @@ class InMemorySessionStore:
     def __init__(self) -> None:
         self._data: dict[str, Session] = {}
 
-    async def create(self, customer_id: str) -> Session:
-        session = Session(id=uuid.uuid4().hex, customer_id=customer_id)
+    async def create(self, customer_id: str, pack_id: str, pack_ids: list[str] | None = None) -> Session:
+        session = Session(id=uuid.uuid4().hex, customer_id=customer_id, pack_id=pack_id, pack_ids=pack_ids or [pack_id])
         self._data[session.id] = session.model_copy(deep=True)
         return session
 

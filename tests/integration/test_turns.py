@@ -21,7 +21,7 @@ def drain(queue: asyncio.Queue) -> list[dict]:
 
 async def test_turn_publishes_events_and_saves(backends):
     store, events = InMemorySessionStore(), SessionEvents()
-    session = await store.create("C001")
+    session = await store.create("C001", "loans")
     queue = events.subscribe(session.id)
 
     async for _ in make_runner(backends, store, events).run(session.id, "When is my next EMI due?", "voice"):
@@ -47,7 +47,7 @@ async def test_barge_in_during_slow_tool_keeps_history_valid_and_saved():
     backends, clients = await make_backends(latency_scale=1.0, call_timeout_s=5.0)  # rate history: 0.6 s
     try:
         store, events = InMemorySessionStore(), SessionEvents()
-        session = await store.create("C001")
+        session = await store.create("C001", "loans")
         queue = events.subscribe(session.id)
         runner = make_runner(backends, store, events)
         tool_started = asyncio.Event()

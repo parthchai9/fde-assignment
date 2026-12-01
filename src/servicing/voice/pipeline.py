@@ -40,15 +40,13 @@ from servicing.voice.speech_text import speech_transform, to_speech
 
 log = logging.getLogger("servicing.voice")
 
-GREETING = "Hi, I'm listening. How can I help with your loan?"
-
 
 async def run_voice_session(
     connection: SmallWebRTCConnection,
     *,
     session_id: str,
     turns: TurnRunner,
-    fillers: dict[str, str],
+    greeting: str,  # from the session's workflow pack
     settings: Settings,
     events: SessionEvents,
 ) -> None:
@@ -63,7 +61,7 @@ async def run_voice_session(
     stt = DeepgramSTTService(api_key=key)
     tts = DeepgramTTSService(api_key=key, text_transforms=[("*", speech_transform)])
     recent = RecentBotSpeech()
-    llm = EngineLLMService(turns, session_id, fillers, recent)
+    llm = EngineLLMService(turns, session_id, recent)
 
     start = EchoAwareUserTurnStartStrategy(
         recent,
@@ -130,8 +128,8 @@ async def run_voice_session(
         nonlocal speaker
         log.info("voice connected: session %s", session_id)
         publish({"type": "voice_state", "state": "connected"})
-        recent.add(GREETING)
-        await worker.queue_frames([TTSSpeakFrame(GREETING)])
+        recent.add(greeting)
+        await worker.queue_frames([TTSSpeakFrame(greeting)])
         speaker = asyncio.create_task(speak_ui_turns())
 
     @transport.event_handler("on_client_disconnected")

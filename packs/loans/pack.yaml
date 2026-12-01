@@ -1,0 +1,31 @@
+# Home loan servicing. References tools, actions and rule types by name; logic lives in code.
+id: loans
+title: Home loan
+products: [home_loan]
+greeting: Hi, I'm listening. How can I help with your loan?
+instructions: >-
+  You are helping with the customer's home loan: EMI changes, prepayments, failed payments and
+  bounce charges, foreclosure, and their service requests.
+tools:
+  - get_loan_summary
+  - get_rate_history
+  - simulate_prepayment
+  - get_prepayment_options
+  - propose_part_prepayment
+  - get_failed_payments
+  - propose_payment_dispute
+  - get_service_requests
+actions:
+  payment_dispute: {otp: false}
+  part_prepayment: {otp: true}  # moves money: confirmation plus a one-time code
+fillers:  # spoken on a voice call while these slower tools run
+  get_rate_history: Let me check your rate history.
+  get_prepayment_options: Let me check your options.
+  get_failed_payments: Let me pull up your recent payments.
+suggestions:
+  - My EMI went up this month. Why? And if I prepay ₹50,000 today, how much interest would I save?
+  - What about reducing the EMI instead?
+  - Did any of my EMI payments fail in the last 6 months?
+  - Please dispute that charge
+  - What are my options to close the loan early?
+  - Go ahead with a prepayment of ₹50,000

@@ -24,7 +24,7 @@ async def run_turn(engine, session, text, deps):
 async def test_compound_question_explains_and_simulates(engine, backends):
     reply, tools = await run_turn(
         engine,
-        Session(id="s1", customer_id="C001"),
+        Session(id="s1", customer_id="C001", pack_id="loans", pack_ids=["loans"]),
         "My EMI increased this month. Why? And if I prepay ₹50,000 today, how much interest would I save?",
         backends.deps(),
     )
@@ -43,7 +43,7 @@ async def test_compound_question_explains_and_simulates(engine, backends):
 
 
 async def test_follow_up_reuses_amount_from_earlier_turn(engine, backends):
-    session = Session(id="s2", customer_id="C001")
+    session = Session(id="s2", customer_id="C001", pack_id="loans", pack_ids=["loans"])
     await run_turn(engine, session, "If I prepay 50,000 how much do I save?", backends.deps())
     reply, tools = await run_turn(engine, session, "What about reducing the EMI instead?", backends.deps())
 
@@ -55,7 +55,10 @@ async def test_follow_up_reuses_amount_from_earlier_turn(engine, backends):
 
 async def test_prepayment_below_policy_minimum_is_refused_with_the_rule(engine, backends):
     reply, tools = await run_turn(
-        engine, Session(id="s5", customer_id="C001"), "What if I prepay 5,000?", backends.deps()
+        engine,
+        Session(id="s5", customer_id="C001", pack_id="loans", pack_ids=["loans"]),
+        "What if I prepay 5,000?",
+        backends.deps(),
     )
     assert tools["simulate_prepayment"].status is ToolStatus.OK
     assert "minimum part-prepayment is ₹10,000 (clause PP-1)" in reply
@@ -63,7 +66,10 @@ async def test_prepayment_below_policy_minimum_is_refused_with_the_rule(engine, 
 
 async def test_tools_only_see_the_session_customer(engine, backends):
     reply, tools = await run_turn(
-        engine, Session(id="s3", customer_id="C002"), "When is my next EMI due?", backends.deps("C002")
+        engine,
+        Session(id="s3", customer_id="C002", pack_id="loans", pack_ids=["loans"]),
+        "When is my next EMI due?",
+        backends.deps("C002"),
     )
     assert tools["get_loan_summary"].card.title == "Loan HL-31877"
     assert "HL-20931" not in reply
@@ -77,7 +83,10 @@ async def test_mock_hides_other_customers_records(backends):
 async def test_policy_down_gives_partial_answer_with_the_loan_figures(engine, backends):
     backends.faults.set("policy", FaultProfile.DOWN)
     reply, tools = await run_turn(
-        engine, Session(id="s6", customer_id="C001"), "What if I prepay 50,000?", backends.deps()
+        engine,
+        Session(id="s6", customer_id="C001", pack_id="loans", pack_ids=["loans"]),
+        "What if I prepay 50,000?",
+        backends.deps(),
     )
     result = tools["simulate_prepayment"]
     assert result.status is ToolStatus.DEGRADED
@@ -91,7 +100,10 @@ async def test_loans_timeout_gives_an_honest_answer_not_a_crash(engine):
     backends, clients = await make_backends(latency_scale=1.0, call_timeout_s=0.05)  # real mock latency
     try:
         reply, tools = await run_turn(
-            engine, Session(id="s4", customer_id="C001"), "Why did my EMI go up?", backends.deps()
+            engine,
+            Session(id="s4", customer_id="C001", pack_id="loans", pack_ids=["loans"]),
+            "Why did my EMI go up?",
+            backends.deps(),
         )
     finally:
         for client in clients.values():

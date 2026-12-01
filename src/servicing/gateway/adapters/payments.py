@@ -1,4 +1,5 @@
-"""Typed adapter for Payments. Payment status is never served from a cached copy (ADR-0006)."""
+"""Typed adapter for Payments, for any account (loan or card). Payment status is never served
+from a cached copy (ADR-0006)."""
 
 from __future__ import annotations
 
@@ -14,9 +15,10 @@ SYSTEM = "payments"
 
 class Payment(BaseModel):
     payment_id: str
-    loan_id: str
+    account_id: str
     due_date: date
     amount: float
+    paid_on: date | None  # for a failed debit, when it was later collected
     status: Literal["success", "failed"]
     failure_reason: str | None
     failure_text: str | None
@@ -26,7 +28,7 @@ class Payment(BaseModel):
 
 
 class PaymentHistory(BaseModel):
-    loan_id: str
+    account_id: str
     business_date: date
     since: date
     payments: list[Payment]
@@ -38,7 +40,7 @@ class PaymentHistory(BaseModel):
 
 
 class OutstandingCharges(BaseModel):
-    loan_id: str
+    account_id: str
     total: float
     as_of: datetime
 
@@ -47,10 +49,10 @@ class PaymentsAdapter:
     def __init__(self, gateway: Gateway):
         self._gw = gateway
 
-    async def history(self, ctx: CallContext, loan_id: str, months: int = 6) -> PaymentHistory:
-        fetched = await self._gw.get_json(SYSTEM, f"/loans/{loan_id}/payments?months={months}", ctx)
+    async def history(self, ctx: CallContext, account_id: str, months: int = 6) -> PaymentHistory:
+        fetched = await self._gw.get_json(SYSTEM, f"/accounts/{account_id}/payments?months={months}", ctx)
         return PaymentHistory.model_validate(fetched.data)
 
-    async def outstanding_charges(self, ctx: CallContext, loan_id: str) -> OutstandingCharges:
-        fetched = await self._gw.get_json(SYSTEM, f"/loans/{loan_id}/charges/outstanding", ctx)
+    async def outstanding_charges(self, ctx: CallContext, account_id: str) -> OutstandingCharges:
+        fetched = await self._gw.get_json(SYSTEM, f"/accounts/{account_id}/charges/outstanding", ctx)
         return OutstandingCharges.model_validate(fetched.data)

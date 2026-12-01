@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "itsdangerous>=2.2",
     "pipecat-ai[deepgram,silero,webrtc]>=1.17.0",
+    "pyyaml>=6",
 ]
 
 [dependency-groups]

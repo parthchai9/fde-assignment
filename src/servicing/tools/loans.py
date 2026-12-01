@@ -16,14 +16,9 @@ from servicing.finance import format_date, format_inr
 from servicing.gateway.adapters.payments import OutstandingCharges
 from servicing.gateway.core import BackendError
 from servicing.rules.foreclosure import foreclosure_terms
-from servicing.rules.prepayment import part_prepayment_terms
-from servicing.tools.actions import ACTIONS
-from servicing.tools.base import Card, Proposal, Source, ToolDeps, ToolResult, ToolSpec, ToolStatus
+from servicing.rules.prepayment import PrepaymentParams, part_prepayment_terms
+from servicing.tools.base import Card, NoArgs, Proposal, Source, ToolDeps, ToolResult, ToolSpec, ToolStatus
 from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, source
-
-
-class NoArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
 
 class PrepaymentArgs(BaseModel):
@@ -65,7 +60,7 @@ async def get_loan_summary(_: NoArgs, deps: ToolDeps) -> ToolResult:
 async def get_rate_history(_: NoArgs, deps: ToolDeps) -> ToolResult:
     loan = await deps.loans.primary_loan(deps.ctx)
     hist, (clause, gap) = await asyncio.gather(
-        deps.loans.rate_history(deps.ctx, loan.loan_id), clause_or_none(deps, "FR-2")
+        deps.loans.rate_history(deps.ctx, loan.loan_id), clause_or_none(deps, "rate_reset")
     )
     changes = hist.changes
     latest = changes[-1]
@@ -91,7 +86,9 @@ async def get_rate_history(_: NoArgs, deps: ToolDeps) -> ToolResult:
 
 
 async def simulate_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolResult:
-    loan, (clause, gap) = await asyncio.gather(deps.loans.primary_loan(deps.ctx), clause_or_none(deps, "PP-1"))
+    loan, (clause, gap) = await asyncio.gather(
+        deps.loans.primary_loan(deps.ctx), clause_or_none(deps, "part_prepayment")
+    )
     terms = part_prepayment_terms(clause, loan, args.amount) if clause else None
     sources = [_loan_source(loan.loan_id, loan.as_of)] + ([clause_source(clause)] if clause else [])
 
@@ -162,12 +159,12 @@ async def get_prepayment_options(_: NoArgs, deps: ToolDeps) -> ToolResult:
 
     quote, (pp, pp_gap), (fc, fc_gap), (outstanding, charges_gap) = await asyncio.gather(
         deps.loans.foreclosure_quote(deps.ctx, loan.loan_id),
-        clause_or_none(deps, "PP-1"),
-        clause_or_none(deps, "FC-1"),
+        clause_or_none(deps, "part_prepayment"),
+        clause_or_none(deps, "foreclosure"),
         unpaid(),
     )
     charges = outstanding.total if outstanding else None
-    part = part_prepayment_terms(pp, loan, float(pp.params["min_amount"])) if pp else None
+    part = part_prepayment_terms(pp, loan, PrepaymentParams.model_validate(pp.params).min_amount) if pp else None
     fore = foreclosure_terms(fc, loan, quote, charges) if fc else None
 
     rows = [
@@ -248,7 +245,7 @@ async def get_prepayment_options(_: NoArgs, deps: ToolDeps) -> ToolResult:
 async def propose_part_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolResult:
     """Prepare a part-prepayment request for the customer to approve. Nothing is submitted here."""
     loan, (clause, gap), profile = await asyncio.gather(
-        deps.loans.primary_loan(deps.ctx), clause_or_none(deps, "PP-1"), deps.crm.profile(deps.ctx)
+        deps.loans.primary_loan(deps.ctx), clause_or_none(deps, "part_prepayment"), deps.crm.profile(deps.ctx)
     )
     if clause is None:
         # The charge must be known before the customer agrees to anything.
@@ -274,10 +271,11 @@ async def propose_part_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolR
         else "keeping your tenure and lowering the EMI"
     )
     cost = "free of charge" if terms.charge == 0 else f"with a charge of {format_inr(terms.charge)}"
-    spec = ACTIONS["part_prepayment"]
+    otp = deps.pack.requires_otp("part_prepayment")
+    code_step = f" I'll then send a code to your mobile ending {profile.mobile_last4}." if otp else ""
     proposal = Proposal(
-        action=spec.name,
-        loan_id=loan.loan_id,
+        action="part_prepayment",
+        account_id=loan.loan_id,
         params={
             "amount": args.amount,
             "mode": args.mode,
@@ -292,16 +290,16 @@ async def propose_part_prepayment(args: PrepaymentArgs, deps: ToolDeps) -> ToolR
             ["Option", MODE_LABELS[args.mode]],
             ["Charge", charge],
             ["Paid from", f"EMI mandate account ending {profile.mandate_last4}"],
-            ["Verification", f"Code to mobile ending {profile.mobile_last4}"],
-        ],
+        ]
+        + ([["Verification", f"Code to mobile ending {profile.mobile_last4}"]] if otp else []),
         # Spoken as well as shown: it avoids the words a reply would use ("yes", "no", "go ahead"),
         # which the voice echo guard would otherwise take for the bot's own voice.
         prompt=(
             f"I'll place a part-prepayment of {format_inr(args.amount)} on loan {loan.loan_id}, {effect}, {cost}. "
-            f"Shall I submit it? I'll then send a code to your mobile ending {profile.mobile_last4}."
+            f"Shall I submit it?{code_step}"
         ),
-        requires_otp=spec.requires_otp,
-        otp_to=profile.mobile_last4,
+        requires_otp=otp,
+        otp_to=profile.mobile_last4 if otp else None,
     )
     return ToolResult(
         status=clause_status(clause),
@@ -329,13 +327,14 @@ LOAN_TOOLS = [
         "Interest rate changes on the loan, with the EMI in each period and the rate-reset policy clause.",
         NoArgs,
         get_rate_history,
-        filler="Let me check your rate history.",
+        rules=("rate_reset",),
     ),
     ToolSpec(
         "simulate_prepayment",
         "Exact interest saved by a part-prepayment made today, with the applicable charge from policy.",
         PrepaymentArgs,
         simulate_prepayment,
+        rules=("part_prepayment",),
     ),
     ToolSpec(
         "get_prepayment_options",
@@ -343,7 +342,7 @@ LOAN_TOOLS = [
         "can be foreclosed today (lock-in, charge, accrued interest, unpaid charges).",
         NoArgs,
         get_prepayment_options,
-        filler="Let me check your options.",
+        rules=("part_prepayment", "foreclosure"),
     ),
     ToolSpec(
         "propose_part_prepayment",
@@ -351,5 +350,7 @@ LOAN_TOOLS = [
         "make a prepayment, not to explore one. It does not submit anything.",
         PrepaymentArgs,
         propose_part_prepayment,
+        rules=("part_prepayment",),
+        actions=("part_prepayment",),
     ),
 ]

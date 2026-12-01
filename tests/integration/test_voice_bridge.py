@@ -9,9 +9,7 @@ from servicing.runtime.session import InMemorySessionStore
 from servicing.runtime.turns import SessionEvents
 from servicing.voice.bridge import SESSION_EXPIRED, EngineLLMService, SpokenUiTurns
 from servicing.voice.echo_guard import RecentBotSpeech
-from tests.conftest import ALL_TOOLS, make_runner
-
-FILLERS = {spec.name: spec.filler for spec in ALL_TOOLS if spec.filler}
+from tests.conftest import make_runner
 
 
 def context_with(text: str) -> LLMContext:
@@ -20,15 +18,16 @@ def context_with(text: str) -> LLMContext:
 
 async def test_voice_turn_speaks_filler_then_answer(backends):
     store, events = InMemorySessionStore(), SessionEvents()
-    session = await store.create("C001")
+    session = await store.create("C001", "loans")
     turns = make_runner(backends, store, events)
     recent = RecentBotSpeech()
 
     down, _ = await run_test(
-        EngineLLMService(turns, session.id, FILLERS, recent),
+        EngineLLMService(turns, session.id, recent),
         frames_to_send=[LLMContextFrame(context=context_with("Why did my EMI go up?"))],
     )
 
+    # The filler phrase comes from the loans pack's pack.yaml.
     speak = [f for f in down if isinstance(f, TTSSpeakFrame)]
     assert [f.text for f in speak] == ["Let me check your rate history."]
     spoken = "".join(f.text for f in down if isinstance(f, LLMTextFrame))
@@ -43,7 +42,7 @@ async def test_voice_turn_for_expired_session_says_so(backends):
     turns = make_runner(backends, InMemorySessionStore(), SessionEvents())
 
     down, _ = await run_test(
-        EngineLLMService(turns, "gone", FILLERS, RecentBotSpeech()),
+        EngineLLMService(turns, "gone", RecentBotSpeech()),
         frames_to_send=[LLMContextFrame(context=context_with("hello"))],
     )
 

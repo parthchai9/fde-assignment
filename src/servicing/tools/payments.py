@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,10 +11,8 @@ from servicing.gateway.adapters.payments import Payment
 from servicing.gateway.adapters.serviceops import ServiceRequest
 from servicing.gateway.core import BackendError
 from servicing.rules.charges import ChargeReview, review_bounce_charge
-from servicing.tools.actions import ACTIONS
-from servicing.tools.base import Card, Proposal, ToolDeps, ToolResult, ToolSpec, ToolStatus
+from servicing.tools.base import Card, NoArgs, Proposal, ToolDeps, ToolResult, ToolSpec, ToolStatus
 from servicing.tools.common import clause_notes, clause_or_none, clause_source, clause_status, source
-from servicing.tools.loans import NoArgs
 
 VERDICT_TEXT = {
     "applies": "Charge applies",
@@ -47,7 +44,7 @@ def _failed_view(p: Payment, review: ChargeReview | None) -> dict:
 async def get_failed_payments(_: NoArgs, deps: ToolDeps) -> ToolResult:
     loan = await deps.loans.primary_loan(deps.ctx)
     history, (clause, gap) = await asyncio.gather(
-        deps.payments.history(deps.ctx, loan.loan_id), clause_or_none(deps, "BC-1")
+        deps.payments.history(deps.ctx, loan.loan_id), clause_or_none(deps, "bounce_charge")
     )
     failed = [
         _failed_view(p, review_bounce_charge(clause, p, history.business_date) if clause else None)
@@ -95,7 +92,7 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
             return None  # can't check for a duplicate; Service Operations refuses one anyway
 
     history, (clause, gap), requests = await asyncio.gather(
-        deps.payments.history(deps.ctx, loan.loan_id), clause_or_none(deps, "BC-1"), existing()
+        deps.payments.history(deps.ctx, loan.loan_id), clause_or_none(deps, "bounce_charge"), existing()
     )
     if clause is None:
         return ToolResult(status=ToolStatus.UNAVAILABLE, error="can't check the charge against policy", notes=[gap])
@@ -126,11 +123,10 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
             notes=clause_notes((clause, gap)),
         )
 
-    spec = ACTIONS["payment_dispute"]
     due = payment.due_date.isoformat()
     proposal = Proposal(
-        action=spec.name,
-        loan_id=loan.loan_id,
+        action="payment_dispute",
+        account_id=loan.loan_id,
         params={
             "payment_id": payment.payment_id,
             "due_date": due,
@@ -150,7 +146,7 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
             f"I'll raise a dispute to reverse the {format_inr(payment.bounce_charge)} bounce charge on your EMI due "
             f"{format_date(due)}, because the debit failed through an error at our end. Shall I submit it?"
         ),
-        requires_otp=spec.requires_otp,
+        requires_otp=deps.pack.requires_otp("payment_dispute"),
     )
     return ToolResult(
         status=clause_status(clause),
@@ -162,29 +158,6 @@ async def propose_payment_dispute(args: DisputeArgs, deps: ToolDeps) -> ToolResu
     )
 
 
-async def get_service_requests(_: NoArgs, deps: ToolDeps) -> ToolResult:
-    requests = await deps.serviceops.requests(deps.ctx)
-    labels = {"payment_dispute": "Charge dispute", "part_prepayment": "Part-prepayment"}
-    rows = []
-    for r in requests:
-        next_step = (
-            f"Reply by {format_date(r.details['respond_by'])}"
-            if "respond_by" in r.details
-            else f"Debit on {format_date(r.details['debit_on'])}"
-            if "debit_on" in r.details
-            else ""
-        )
-        rows.append([r.request_id, labels.get(r.type, r.type), r.status, next_step])
-    return ToolResult(
-        status=ToolStatus.OK,
-        data={"requests": [r.model_dump(mode="json") for r in requests]},
-        sources=[source("serviceops", "customer requests", datetime.now(UTC).isoformat(timespec="seconds"))],
-        card=Card(kind="table", title="Your service requests", columns=["Request", "Type", "Status", "Next"], rows=rows)
-        if rows
-        else None,
-    )
-
-
 PAYMENT_TOOLS = [
     ToolSpec(
         "get_failed_payments",
@@ -192,7 +165,7 @@ PAYMENT_TOOLS = [
         "(applies, or can be reversed).",
         NoArgs,
         get_failed_payments,
-        filler="Let me pull up your recent payments.",
+        rules=("bounce_charge",),
     ),
     ToolSpec(
         "propose_payment_dispute",
@@ -200,11 +173,7 @@ PAYMENT_TOOLS = [
         "asks to dispute or reverse a charge. It does not submit anything.",
         DisputeArgs,
         propose_payment_dispute,
-    ),
-    ToolSpec(
-        "get_service_requests",
-        "The customer's service requests (disputes, prepayment requests) and their status.",
-        NoArgs,
-        get_service_requests,
+        rules=("bounce_charge",),
+        actions=("payment_dispute",),
     ),
 ]

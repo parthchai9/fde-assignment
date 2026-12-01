@@ -1,4 +1,5 @@
 """Mock Service Operations: where customer requests (disputes, prepayments) are raised.
+Shared by every workflow.
 
 Writes are idempotent: the caller sends an Idempotency-Key, and replaying a key returns the
 original request instead of creating another (ADR-0006). Requests can be looked up by key, so
@@ -22,12 +23,20 @@ SYSTEM = "serviceops"
 # committing, which is how the demo shows a lost reply being reconciled.
 LATENCY = {"create": 0.6, "lookup": 0.1, "list": 0.15}
 DISPUTE_SLA_WORKING_DAYS = 7
+# One open request per disputed item: the param that identifies the item, per request type.
+UNIQUE_OPEN = {"payment_dispute": "payment_id"}
 
 
 class NewRequest(BaseModel):
     type: Literal["payment_dispute", "part_prepayment"]
-    loan_id: str
+    account_id: str
     params: dict[str, Any]
+
+
+def _outcome(type_: str) -> tuple[str, dict]:
+    if type_ == "payment_dispute":
+        return "open", {"respond_by": add_working_days(BUSINESS_DATE, DISPUTE_SLA_WORKING_DAYS).isoformat()}
+    return "scheduled", {"debit_on": (BUSINESS_DATE + timedelta(days=2)).isoformat()}
 
 
 def create_app(faults: FaultInjector) -> FastAPI:
@@ -49,26 +58,23 @@ def create_app(faults: FaultInjector) -> FastAPI:
                 raise HTTPException(422, "idempotency key reused with a different request")
             await faults.delay(SYSTEM, LATENCY["create"])
             return JSONResponse({**view(record), "replayed": True}, status_code=200)
-        if body.type == "payment_dispute":
-            payment_id = body.params.get("payment_id")
+        if (item := UNIQUE_OPEN.get(body.type)) is not None:
             for r in requests.values():
-                if r["customer_id"] == x_customer_id and r["params"].get("payment_id") == payment_id:
-                    if r["type"] == "payment_dispute" and r["status"] == "open":
-                        raise HTTPException(409, f"dispute {r['request_id']} is already open for this payment")
+                if (
+                    r["customer_id"] == x_customer_id
+                    and r["type"] == body.type
+                    and r["params"].get(item) == body.params.get(item)
+                    and r["status"] in ("open", "approved")
+                ):
+                    raise HTTPException(409, f"dispute {r['request_id']} is already open for this item")
 
         request_id = f"SR-{10001 + len(requests)}"
-        if body.type == "payment_dispute":
-            status, details = (
-                "open",
-                {"respond_by": add_working_days(BUSINESS_DATE, DISPUTE_SLA_WORKING_DAYS).isoformat()},
-            )
-        else:
-            status, details = "scheduled", {"debit_on": (BUSINESS_DATE + timedelta(days=2)).isoformat()}
+        status, details = _outcome(body.type)
         record = {
             "request_id": request_id,
             "customer_id": x_customer_id,
             "type": body.type,
-            "loan_id": body.loan_id,
+            "account_id": body.account_id,
             "params": body.params,
             "status": status,
             "created_on": BUSINESS_DATE.isoformat(),

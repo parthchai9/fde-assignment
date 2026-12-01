@@ -68,7 +68,6 @@ def _tries(n: int) -> str:
 class ActionSpec:
     name: str
     noun: str  # "dispute", "part-prepayment request": used in templated replies
-    requires_otp: bool
     submit: Callable[[Proposal, ToolDeps, str], Awaitable[Submission]]
     done_text: Callable[[Proposal, ServiceRequest], str]
 
@@ -143,6 +142,22 @@ class ActionFlow:
             return await self._check_otp(session, pending, code, deps, emit)
         return self._say(session, self._code_reminder(pending))
 
+    def discard(self, session: Session, reason: str, emit: Emit) -> None:
+        """Drop a pending action without the customer's answer (e.g. they switched product)."""
+        pending = session.pending_action
+        if pending is None:
+            return
+        self._audit.append(self._record(session, pending, "cancelled", reason=reason))
+        session.pending_action = None
+        emit(
+            {
+                "type": "action_update",
+                "proposal_id": pending.id,
+                "stage": "cancelled",
+                "message": f"Cancelled ({reason}). Nothing was submitted.",
+            }
+        )
+
     # --- steps ---
 
     async def _confirm(self, session: Session, pending: PendingAction, deps, emit, *, via, utterance=None) -> str:
@@ -151,7 +166,8 @@ class ActionFlow:
         # Created once, at confirmation: every send of this request, and any lookup after a lost
         # reply, uses the same key, so Service Operations can never create it twice.
         pending.idempotency_key = uuid.uuid4().hex
-        if not self._specs[pending.proposal.action].requires_otp:
+        # Whether a code is needed was fixed by the pack when the action was proposed (ADR-0007).
+        if not pending.proposal.requires_otp:
             return await self._execute(session, pending, deps, emit, otp="not_required")
         pending.stage = "otp"
         pending.otp = self._new_otp()
@@ -278,7 +294,7 @@ class ActionFlow:
             customer_id=session.customer_id,
             proposal_id=pending.id,
             action=p.action,
-            loan_id=p.loan_id,
+            account_id=p.account_id,
             params=p.params,
             outcome=outcome,
             idempotency_key=pending.idempotency_key,
@@ -291,5 +307,5 @@ class ActionFlow:
 def _customer_reason(reason: str | None) -> str:
     """Backend reasons are for logs and the audit; the customer gets the gist."""
     if reason and "already open" in reason:
-        return reason.split(": ", 1)[-1]  # e.g. "dispute SR-10001 is already open for this payment"
+        return reason.split(": ", 1)[-1]  # e.g. "dispute SR-10001 is already open for this item"
     return "Service Operations isn't available right now"

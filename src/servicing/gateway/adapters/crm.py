@@ -12,6 +12,11 @@ from servicing.gateway.core import CallContext, Gateway
 SYSTEM = "crm"
 
 
+class Product(BaseModel):
+    type: str  # e.g. "home_loan", "credit_card": selects the workflow pack (ADR-0007)
+    account_id: str
+
+
 class CustomerProfile(BaseModel):
     customer_id: str
     name: str
@@ -19,6 +24,7 @@ class CustomerProfile(BaseModel):
     mobile: str = Field(repr=False)
     email: str = Field(repr=False)
     mandate_account: str = Field(repr=False)
+    products: list[Product]
     as_of: datetime
 
     @property

@@ -1,7 +1,7 @@
 PORT ?= 8000
 UVICORN = uv run uvicorn --factory servicing.web.app:create_app --host 127.0.0.1 --port $(PORT)
 
-.PHONY: setup run dev test smoke lint fmt voice-check
+.PHONY: setup run dev test smoke evals lint fmt voice-check
 
 setup:  ## install Python 3.12 + dependencies (needs uv: https://docs.astral.sh/uv/)
 	uv sync
@@ -17,6 +17,9 @@ test:  ## all tests, key-free
 
 smoke:  ## end-to-end smoke test only
 	uv run pytest -q tests/smoke
+
+evals:  ## every workflow pack's evals.yaml (scripted LLM: proves the harness, not model accuracy)
+	uv run python bench/evals.py
 
 voice-check:  ## headless voice run against a running app (needs DEEPGRAM_API_KEY)
 	uv run --env-file .env python bench/voice_check.py http://127.0.0.1:$(PORT)

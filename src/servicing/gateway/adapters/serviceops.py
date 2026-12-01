@@ -23,7 +23,7 @@ log = logging.getLogger("servicing.gateway")
 class ServiceRequest(BaseModel):
     request_id: str
     type: str
-    loan_id: str
+    account_id: str
     params: dict[str, Any]
     status: str
     created_on: date
@@ -46,9 +46,9 @@ class ServiceOpsAdapter:
         return [ServiceRequest.model_validate(r) for r in fetched.data["requests"]]
 
     async def submit(
-        self, ctx: CallContext, type_: str, loan_id: str, params: dict[str, Any], idempotency_key: str
+        self, ctx: CallContext, type_: str, account_id: str, params: dict[str, Any], idempotency_key: str
     ) -> Submission:
-        body = {"type": type_, "loan_id": loan_id, "params": params}
+        body = {"type": type_, "account_id": account_id, "params": params}
         try:
             data = await self._gw.post_json(SYSTEM, "/requests", body, ctx, idempotency_key=idempotency_key)
             return Submission(status="done", request=ServiceRequest.model_validate(data))

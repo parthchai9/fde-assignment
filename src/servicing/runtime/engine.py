@@ -1,9 +1,12 @@
 """Query engine: model-driven tool loop over deterministic, sourced tools (ADR-0005).
 
 The model chooses tools and explains results; tools fetch and compute. Independent tool calls
-in one step run in parallel. When a tool proposes an action, the runtime holds it for approval
-and asks the templated confirmation question itself, ending the turn: the model never words
-what the customer agrees to (ADR-0008).
+in one step run in parallel. The model's text is released a sentence at a time, and only if
+every figure in the sentence came from a tool (the number-grounding check). When a tool
+proposes an action, the runtime holds it for approval and asks the templated confirmation
+question itself, ending the turn: the model never words what the customer agrees to (ADR-0008).
+
+One engine serves one workflow pack: the pack supplies the tools and instructions (ADR-0007).
 """
 
 from __future__ import annotations
@@ -17,10 +20,12 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ValidationError
 
 from servicing.gateway.core import BackendError
+from servicing.packs.model import Pack
+from servicing.runtime.grounding import Grounding, SentenceBuffer
 from servicing.runtime.llm import LLM, TextDelta
 from servicing.runtime.messages import AssistantMsg, ToolCall, ToolResultMsg, UserMsg
 from servicing.runtime.session import Session
-from servicing.tools.base import Card, Source, ToolDeps, ToolRegistry, ToolResult, ToolStatus
+from servicing.tools.base import Card, Proposal, Source, ToolDeps, ToolResult, ToolStatus
 
 if TYPE_CHECKING:
     from servicing.runtime.actions import ActionFlow
@@ -29,9 +34,9 @@ log = logging.getLogger("servicing.engine")
 
 SYSTEM_PROMPT = """You are a servicing assistant for a lending company, talking to an authenticated \
 customer about their own accounts. Use tools for every figure: never calculate or estimate numbers \
-yourself, and only state numbers that tools returned. If a tool is unavailable, say what you couldn't \
-check. Keep answers short and plain. To take an action, call its propose_ tool: the customer then \
-confirms it, so never say an action is done unless the conversation shows it was."""
+yourself, and only state numbers that tools returned, written as digits. If a tool is unavailable, say \
+what you couldn't check. Keep answers short and plain. To take an action, call its propose_ tool: the \
+customer then confirms it, so never say an action is done unless the conversation shows it was."""
 
 
 class TextOut(BaseModel):
@@ -43,6 +48,15 @@ class ToolStarted(BaseModel):
     type: Literal["tool_started"] = "tool_started"
     call_id: str
     name: str
+    filler: str | None = None  # the pack's phrase to say while this tool runs, on voice
+
+
+class GroundingViolation(BaseModel):
+    """A sentence dropped because a figure in it came from no tool (ADR-0005)."""
+
+    type: Literal["grounding_violation"] = "grounding_violation"
+    sentence: str
+    figures: list[str]
 
 
 class ProposalView(BaseModel):
@@ -66,16 +80,20 @@ class ToolFinished(BaseModel):
     proposal: ProposalView | None = None
 
 
-EngineEvent = TextOut | ToolStarted | ToolFinished
+EngineEvent = TextOut | ToolStarted | ToolFinished | GroundingViolation
 
 GIVE_UP = "Sorry, I couldn't complete that. Could you rephrase the question?"
+# Said when every sentence of a reply was dropped by the grounding check.
+UNGROUNDED = "Sorry, I couldn't state that reliably. The figures from your account are on the cards above."
 INTERRUPTED = " [interrupted by the customer]"
 
 
 class Engine:
-    def __init__(self, llm: LLM, registry: ToolRegistry, *, actions: ActionFlow | None = None, max_rounds: int = 4):
+    def __init__(self, llm: LLM, pack: Pack, *, actions: ActionFlow | None = None, max_rounds: int = 4):
         self._llm = llm
-        self._registry = registry
+        self.pack = pack
+        self._registry = pack.registry
+        self._system = f"{SYSTEM_PROMPT}\n\n{pack.config.instructions}"
         self._actions = actions
         self._max_rounds = max_rounds
 
@@ -83,27 +101,45 @@ class Engine:
         """Run one customer turn, appending to session.history as it goes."""
         session.history.append(UserMsg(text=user_text))
         tools = self._registry.specs()
+        dropped = False  # a sentence failed the grounding check this turn
+        said = False
 
         for _ in range(self._max_rounds):
-            text: list[str] = []
+            text: list[str] = []  # what reached the customer: grounded sentences only
             calls: list[ToolCall] = []
+            grounding = Grounding.from_history(session.history)
+            sentences = SentenceBuffer()
+
             try:
-                async for ev in self._llm.stream(SYSTEM_PROMPT, session.history, tools):
+                async for ev in self._llm.stream(self._system, session.history, tools):
                     if isinstance(ev, TextDelta):
-                        text.append(ev.text)
-                        yield TextOut(text=ev.text)
+                        pieces = sentences.feed(ev.text)
                     else:
-                        calls = ev.calls
+                        calls, pieces = ev.calls, []
+                    for out in self._check_all(pieces, grounding, session):
+                        if isinstance(out, TextOut):
+                            text.append(out.text)
+                        dropped = dropped or isinstance(out, GroundingViolation)
+                        yield out
+                for out in self._check_all([sentences.flush()], grounding, session):
+                    if isinstance(out, TextOut):
+                        text.append(out.text)
+                    dropped = dropped or isinstance(out, GroundingViolation)
+                    yield out
             except asyncio.CancelledError:
                 # Barge-in while speaking: keep what was said, marked, so the next turn has context.
                 session.history.append(AssistantMsg(text="".join(text) + INTERRUPTED))
                 raise
+            said = said or bool("".join(text).strip())
             session.history.append(AssistantMsg(text="".join(text), tool_calls=calls))
             if not calls:
+                if dropped and not said:
+                    session.history.append(AssistantMsg(text=UNGROUNDED))
+                    yield TextOut(text=UNGROUNDED)
                 return
 
             for call in calls:
-                yield ToolStarted(call_id=call.id, name=call.name)
+                yield ToolStarted(call_id=call.id, name=call.name, filler=self.pack.config.fillers.get(call.name))
             try:
                 outcomes = await asyncio.gather(*(self._run_tool(call, deps) for call in calls))
             except asyncio.CancelledError:
@@ -128,6 +164,7 @@ class Engine:
                 if result.proposal is not None:
                     if self._actions is None:
                         raise RuntimeError(f"tool {call.name} proposed an action but no action flow is configured")
+                    self._check_allowed(result.proposal)
                     pending = self._actions.propose(session, result.proposal)
                     view = ProposalView(
                         id=pending.id, requires_otp=result.proposal.requires_otp, otp_to=result.proposal.otp_to
@@ -153,6 +190,27 @@ class Engine:
         log.warning("max tool rounds (%d) reached in session %s", self._max_rounds, session.id)
         session.history.append(AssistantMsg(text=GIVE_UP))
         yield TextOut(text=GIVE_UP)
+
+    @staticmethod
+    def _check_all(sentences: list[str], grounding: Grounding, session: Session) -> list[TextOut | GroundingViolation]:
+        """Each sentence passes as text, or is replaced by a report of the figures no tool returned."""
+        out: list[TextOut | GroundingViolation] = []
+        for sentence in (s for s in sentences if s.strip()):
+            bad = grounding.unsupported(sentence)
+            if not bad:
+                out.append(TextOut(text=sentence))
+                continue
+            log.warning("grounding violation in session %s: %s in %r", session.id, bad, sentence.strip())
+            out.append(GroundingViolation(sentence=sentence.strip(), figures=bad))
+        return out
+
+    def _check_allowed(self, proposal: Proposal) -> None:
+        """The pack, not the tool, decides which actions exist here and which need a code."""
+        policy = self.pack.policy
+        if proposal.action not in self.pack.config.actions:
+            raise RuntimeError(f"action {proposal.action!r} is not allowed in pack {self.pack.id!r}")
+        if proposal.requires_otp != policy.requires_otp(proposal.action):
+            raise RuntimeError(f"action {proposal.action!r} must follow pack {self.pack.id!r}'s one-time-code setting")
 
     async def _run_tool(self, call: ToolCall, deps: ToolDeps) -> tuple[ToolResult, float]:
         start = time.perf_counter()

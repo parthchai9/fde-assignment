@@ -1,0 +1,54 @@
+# Questions with the tools each must call and figures its reply must contain (ADR-0005, item 7).
+# Run: make evals. Against the scripted LLM this proves the harness and the journeys; against a
+# real model it measures tool selection and grounding.
+cases:
+  - id: j1-why-emi
+    customer: C001
+    turns:
+      - "My EMI went up this month. Why?"
+    expect_tools: [get_rate_history]
+    expect_figures: ["₹24,471", "₹25,575", "9.25%"]
+  - id: j1-prepay-50k
+    customer: C001
+    turns:
+      - "If I prepay ₹50,000 today, how much interest would I save?"
+    expect_tools: [simulate_prepayment]
+    expect_figures: ["₹1,44,174", "7 months"]
+  - id: j1-follow-up-lower-emi
+    customer: C001
+    turns:
+      - "If I prepay ₹50,000 today, how much interest would I save?"
+      - "What about reducing the EMI instead?"
+    expect_tools: [simulate_prepayment]
+    expect_figures: ["₹25,061", "₹42,627"]
+  - id: j2-failed-payments
+    customer: C001
+    turns:
+      - "Did any of my EMI payments fail in the last 6 months?"
+    expect_tools: [get_failed_payments]
+    expect_figures: ["₹590", "5 September 2026"]
+  - id: j2-dispute
+    customer: C001
+    turns:
+      - "Did any of my EMI payments fail in the last 6 months?"
+      - "Please dispute that charge"
+    expect_tools: [propose_payment_dispute]
+    expect_figures: ["₹590"]
+  - id: j3-options
+    customer: C001
+    turns:
+      - "What are my options to close the loan early?"
+    expect_tools: [get_prepayment_options]
+    expect_figures: ["₹25,01,964", "₹16,374"]
+  - id: j3-options-lock-in
+    customer: C002
+    turns:
+      - "Can I foreclose my loan without a penalty?"
+    expect_tools: [get_prepayment_options]
+    expect_figures: ["1 August 2027"]
+  - id: j3-prepayment-request
+    customer: C001
+    turns:
+      - "Go ahead with a prepayment of ₹50,000"
+    expect_tools: [propose_part_prepayment]
+    expect_figures: ["₹50,000", "4821"]

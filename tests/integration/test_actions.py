@@ -6,54 +6,10 @@ import asyncio
 import pytest
 
 from servicing.mocks.faults import FaultProfile
-from servicing.runtime.audit import InMemoryAuditLog
-from servicing.runtime.session import InMemorySessionStore
-from servicing.runtime.turns import SessionEvents
 from servicing.tools.payments import DisputeArgs, propose_payment_dispute
 from servicing.voice.echo_guard import RecentBotSpeech, echo_score
 from servicing.voice.speech_text import to_speech
-from tests.conftest import make_backends, make_flow, make_runner
-
-
-class Harness:
-    def __init__(self, backends, **flow_kwargs):
-        self.backends = backends
-        self.audit = InMemoryAuditLog()
-        self.store, self.events = InMemorySessionStore(), SessionEvents()
-        self.runner = make_runner(backends, self.store, self.events, make_flow(audit=self.audit, **flow_kwargs))
-
-    async def start(self, customer_id: str = "C001") -> str:
-        session = await self.store.create(customer_id)
-        self.sid, self.queue = session.id, self.events.subscribe(session.id)
-        return session.id
-
-    def _drain(self) -> list[dict]:
-        out = []
-        while not self.queue.empty():
-            out.append(self.queue.get_nowait())
-        return out
-
-    async def say(self, text: str, channel: str = "text") -> tuple[str, list[dict]]:
-        async for _ in self.runner.run(self.sid, text, channel):
-            pass
-        events = self._drain()
-        return "".join(e["text"] for e in events if e["type"] == "text"), events
-
-    async def press(self, proposal_id: str, decision: str, otp: str | None = None) -> tuple[str, list[dict]]:
-        async for _ in self.runner.decide(self.sid, proposal_id, decision, otp):
-            pass
-        events = self._drain()
-        return "".join(e["text"] for e in events if e["type"] == "text"), events
-
-    async def requests(self, customer_id: str = "C001"):
-        return await self.backends.serviceops.requests(self.backends.deps(customer_id).ctx)
-
-    async def session(self):
-        return await self.store.get(self.sid)
-
-
-def proposal_of(events: list[dict]) -> dict:
-    return next(e["proposal"] for e in events if e["type"] == "tool_finished" and e.get("proposal"))
+from tests.conftest import Harness, make_backends, proposal_of
 
 
 async def propose_dispute(h: Harness) -> dict:

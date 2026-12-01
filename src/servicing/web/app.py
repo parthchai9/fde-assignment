@@ -1,5 +1,8 @@
 """FastAPI app: simulated login, text chat, voice (WebRTC), static UI, and the mock systems under /mock.
 
+Workflow packs are loaded and validated at startup (a bad pack stops the start); each session
+runs one pack, chosen from the customer's products and switchable in the UI (ADR-0007).
+
 Run: uv run uvicorn --factory servicing.web.app:create_app
 """
 
@@ -19,31 +22,20 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.sessions import SessionMiddleware
 
-from servicing.gateway.adapters.crm import CrmAdapter
-from servicing.gateway.adapters.loans import LoansAdapter
-from servicing.gateway.adapters.payments import PaymentsAdapter
-from servicing.gateway.adapters.policy import PolicyAdapter
-from servicing.gateway.adapters.serviceops import ServiceOpsAdapter
+from servicing import assembly
 from servicing.gateway.breaker import CircuitBreaker
-from servicing.gateway.core import Gateway
-from servicing.mocks import crm as crm_mock
-from servicing.mocks import loans as loans_mock
-from servicing.mocks import payments as payments_mock
-from servicing.mocks import policy as policy_mock
-from servicing.mocks import serviceops as serviceops_mock
+from servicing.gateway.core import BackendError, CallContext, Gateway
 from servicing.mocks.faults import FaultInjector, FaultProfile
+from servicing.packs.loader import load_default_packs
+from servicing.packs.model import Pack
 from servicing.runtime.actions import ActionFlow, Decision
 from servicing.runtime.audit import InMemoryAuditLog
-from servicing.runtime.engine import Engine
 from servicing.runtime.llm import LLM
 from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import InMemorySessionStore, SessionStore
-from servicing.runtime.turns import SessionEvents, SessionExpired, TurnRunner
+from servicing.runtime.turns import SessionEvents, SessionExpired, UnknownPack
 from servicing.settings import Settings
 from servicing.tools.actions import ACTIONS
-from servicing.tools.base import ToolDeps, ToolRegistry
-from servicing.tools.loans import LOAN_TOOLS
-from servicing.tools.payments import PAYMENT_TOOLS
 
 log = logging.getLogger("servicing.web")
 STATIC = Path(__file__).parent / "static"
@@ -54,6 +46,10 @@ DEMO_CUSTOMERS = {"C001": "Asha Rao", "C002": "Vikram Shah"}
 
 class LoginRequest(BaseModel):
     customer_id: str
+
+
+class PackChoice(BaseModel):
+    pack_id: str
 
 
 class ActionMessage(BaseModel):
@@ -94,21 +90,12 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
     settings = settings or Settings()
     llm = llm or ScriptedLLM(ttft_s=settings.scripted_ttft_s)
     store = store or InMemorySessionStore()
-    registry = ToolRegistry(LOAN_TOOLS + PAYMENT_TOOLS)
+    packs = load_default_packs(settings.packs_dir)
     events = SessionEvents()
     audit = InMemoryAuditLog()
     actions = ActionFlow(ACTIONS, audit, ttl_s=settings.action_ttl_s, max_otp_attempts=settings.otp_max_attempts)
     faults = FaultInjector(latency_scale=settings.mock_latency_scale, seed=settings.fault_seed)
-    mocks = {
-        name: module.create_app(faults)
-        for name, module in {
-            "crm": crm_mock,
-            "loans": loans_mock,
-            "payments": payments_mock,
-            "policy": policy_mock,
-            "serviceops": serviceops_mock,
-        }.items()
-    }
+    mocks = assembly.mock_apps(faults, packs)
     voice_tasks: set[asyncio.Task] = set()
 
     @asynccontextmanager
@@ -125,21 +112,17 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
             call_timeout_s=settings.call_timeout_s,
             breaker_factory=lambda: CircuitBreaker(settings.breaker_failure_threshold, settings.breaker_cooldown_s),
         )
-        adapters = {
-            "loans": LoansAdapter(gateway),
-            "policy": PolicyAdapter(gateway),
-            "crm": CrmAdapter(gateway),
-            "payments": PaymentsAdapter(gateway),
-            "serviceops": ServiceOpsAdapter(gateway),
-        }
-        engine = Engine(llm, registry, actions=actions, max_rounds=settings.max_tool_rounds)
+        backend = assembly.adapters(gateway)
         app.state.gateway = gateway
-        app.state.turns = TurnRunner(
+        app.state.crm = backend["crm"]
+        app.state.turns = assembly.turn_runner(
+            llm,
+            packs,
+            backend,
             store,
-            engine,
-            lambda ctx: ToolDeps(ctx=ctx, **adapters),
             events,
             actions,
+            max_rounds=settings.max_tool_rounds,
             budgets_s={
                 "text": settings.turn_budget_text_s,
                 "voice": settings.turn_budget_voice_s,
@@ -148,8 +131,9 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
         )
         app.state.webrtc = None  # created on first voice call, so text-only runs never load Pipecat
         log.info(
-            "started: llm=%s backends=%s voice=%s",
+            "started: llm=%s packs=%s backends=%s voice=%s",
             llm.label,
+            ",".join(packs),
             settings.backend_mode,
             "on" if settings.deepgram_api_key else "off (no DEEPGRAM_API_KEY)",
         )
@@ -186,13 +170,44 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
             "customers": [{"id": k, "name": v} for k, v in DEMO_CUSTOMERS.items()],
         }
 
+    async def packs_for(customer_id: str) -> list[Pack]:
+        """The packs for the customer's products, in the CRM's product order (the first is where
+        they start)."""
+        try:
+            profile = await app.state.crm.profile(CallContext.with_budget(customer_id, settings.call_timeout_s))
+        except BackendError as exc:
+            # Sign-in shouldn't depend on the CRM. Offer every pack: the backends still check
+            # ownership, so a customer without a card just gets "no card" answers.
+            log.warning("CRM unavailable at login (%s); offering all packs", exc.reason)
+            return list(packs.values())
+        by_product = {product: pack.id for pack in packs.values() for product in pack.config.products}
+        found = dict.fromkeys(by_product[p.type] for p in profile.products if p.type in by_product)
+        return [packs[pack_id] for pack_id in found] or list(packs.values())[:1]
+
     @app.post("/api/login")
     async def login(body: LoginRequest, request: Request) -> dict:
         if body.customer_id not in DEMO_CUSTOMERS:
             raise HTTPException(400, "unknown customer")
-        session = await store.create(body.customer_id)
+        available = await packs_for(body.customer_id)
+        session = await store.create(body.customer_id, available[0].id, [p.id for p in available])
         request.session["sid"] = session.id
-        return {"customer_id": body.customer_id, "name": DEMO_CUSTOMERS[body.customer_id]}
+        return {
+            "customer_id": body.customer_id,
+            "name": DEMO_CUSTOMERS[body.customer_id],
+            "pack": available[0].view(),
+            "packs": [p.view() for p in available],
+        }
+
+    @app.post("/api/pack")
+    async def switch_pack(body: PackChoice, request: Request) -> dict:
+        sid = await current_session_id(request)
+        try:
+            await app.state.turns.switch_pack(sid, body.pack_id)
+        except UnknownPack:
+            raise HTTPException(400, "not one of your products") from None
+        except SessionExpired:
+            raise HTTPException(401, "login required") from None
+        return {"pack": packs[body.pack_id].view()}
 
     @app.post("/api/logout")
     async def logout(request: Request) -> dict:
@@ -290,7 +305,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
 
         if app.state.webrtc is None:
             app.state.webrtc = SmallWebRTCRequestHandler()
-        fillers = {spec.name: spec.filler for spec in registry.specs() if spec.filler}
+        session = await store.get(sid)
+        greeting = packs[session.pack_id].config.greeting if session else packs[next(iter(packs))].config.greeting
 
         async def start_session(connection) -> None:
             task = asyncio.create_task(
@@ -298,7 +314,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
                     connection,
                     session_id=sid,
                     turns=app.state.turns,
-                    fillers=fillers,
+                    greeting=greeting,
                     settings=settings,
                     events=events,
                 )

@@ -1,0 +1,64 @@
+"""Wires the runtime from its parts: the mock systems, typed adapters, one engine per workflow
+pack, and the turn runner. Shared by the app, the tests and the eval runner, so all three run
+the same wiring."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from fastapi import FastAPI
+
+from servicing.gateway.adapters.crm import CrmAdapter
+from servicing.gateway.adapters.loans import LoansAdapter
+from servicing.gateway.adapters.payments import PaymentsAdapter
+from servicing.gateway.adapters.policy import PolicyAdapter
+from servicing.gateway.adapters.serviceops import ServiceOpsAdapter
+from servicing.gateway.core import CallContext, Gateway
+from servicing.mocks import crm, loans, payments, policy, serviceops
+from servicing.mocks.faults import FaultInjector
+from servicing.packs.model import Pack
+from servicing.runtime.actions import ActionFlow
+from servicing.runtime.engine import Engine
+from servicing.runtime.llm import LLM
+from servicing.runtime.session import SessionStore
+from servicing.runtime.turns import Channel, SessionEvents, TurnRunner
+from servicing.tools.base import PackPolicy, ToolDeps
+
+ADAPTERS = {
+    "crm": CrmAdapter,
+    "loans": LoansAdapter,
+    "payments": PaymentsAdapter,
+    "policy": PolicyAdapter,
+    "serviceops": ServiceOpsAdapter,
+}
+
+
+def mock_apps(faults: FaultInjector, packs: Mapping[str, Pack]) -> dict[str, FastAPI]:
+    apps = {m.SYSTEM: m.create_app(faults) for m in (crm, loans, payments, serviceops)}
+    # The Policy system serves the clauses the packs author in rules.yaml.
+    apps[policy.SYSTEM] = policy.create_app(faults, [c for p in packs.values() for c in p.clauses])
+    return apps
+
+
+def adapters(gateway: Gateway) -> dict[str, Any]:
+    return {name: cls(gateway) for name, cls in ADAPTERS.items()}
+
+
+def turn_runner(
+    llm: LLM,
+    packs: Mapping[str, Pack],
+    backend: Mapping[str, Any],
+    store: SessionStore,
+    events: SessionEvents,
+    actions: ActionFlow,
+    *,
+    max_rounds: int = 4,
+    budgets_s: dict[Channel, float] | None = None,
+) -> TurnRunner:
+    engines = {pack_id: Engine(llm, pack, actions=actions, max_rounds=max_rounds) for pack_id, pack in packs.items()}
+
+    def deps_for(ctx: CallContext, pack_policy: PackPolicy) -> ToolDeps:
+        return ToolDeps(ctx=ctx, pack=pack_policy, **backend)
+
+    return TurnRunner(store, engines, deps_for, events, actions, budgets_s)

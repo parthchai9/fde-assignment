@@ -20,8 +20,10 @@ def clause_source(clause: Clause) -> Source:
     )
 
 
-async def clause_or_none(deps: ToolDeps, clause_id: str) -> tuple[Clause | None, str | None]:
-    """A policy failure shouldn't sink the whole answer: return the gap as a note instead."""
+async def clause_or_none(deps: ToolDeps, rule: str) -> tuple[Clause | None, str | None]:
+    """The session pack's clause for a rule type. A policy failure shouldn't sink the whole
+    answer: return the gap as a note instead."""
+    clause_id = deps.pack.clause_id(rule)
     try:
         return await deps.policy.clause(deps.ctx, clause_id), None
     except BackendError as exc:

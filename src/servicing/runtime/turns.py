@@ -6,6 +6,9 @@ session run one at a time. Every engine event is published to the session's subs
 
 While an action awaits approval, a short yes or no (or a one-time code) is handled by the
 action flow in code, not the model. Buttons in the UI arrive as "ui" turns through decide().
+
+Each session has an active workflow pack; its engine and policy serve the turn. Switching
+pack keeps the session's identity and history (ADR-0007).
 """
 
 from __future__ import annotations
@@ -15,14 +18,14 @@ import logging
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, Literal
 
 from servicing.gateway.core import CallContext
 from servicing.runtime.actions import ActionFlow, Decision, Emit
 from servicing.runtime.engine import Engine, EngineEvent, TextOut
 from servicing.runtime.session import Session, SessionStore, VersionConflict
-from servicing.tools.base import ToolDeps
+from servicing.tools.base import PackPolicy, ToolDeps
 
 log = logging.getLogger("servicing.turns")
 
@@ -32,6 +35,10 @@ TurnBody = Callable[[Session, ToolDeps, Emit], AsyncIterator[EngineEvent]]
 
 class SessionExpired(Exception):
     pass
+
+
+class UnknownPack(Exception):
+    """The pack doesn't exist, or isn't one of this customer's products."""
 
 
 class SessionEvents:
@@ -59,14 +66,14 @@ class TurnRunner:
     def __init__(
         self,
         store: SessionStore,
-        engine: Engine,
-        deps_for: Callable[[CallContext], ToolDeps],
+        engines: Mapping[str, Engine],  # one per workflow pack, by pack ID
+        deps_for: Callable[[CallContext, PackPolicy], ToolDeps],
         events: SessionEvents,
         actions: ActionFlow,
         budgets_s: dict[Channel, float] | None = None,
     ):
         self._store = store
-        self._engine = engine
+        self._engines = engines
         self._deps_for = deps_for
         self._events = events
         self._actions = actions
@@ -86,7 +93,7 @@ class TurnRunner:
                 if reply is not None:
                     yield TextOut(text=reply)
                     return
-            async for ev in self._engine.respond(session, text, deps):
+            async for ev in self._engines[session.pack_id].respond(session, text, deps):
                 yield ev
 
         async for ev in self._turn(session_id, text, channel, body):
@@ -103,6 +110,27 @@ class TurnRunner:
 
         async for ev in self._turn(session_id, shown, "ui", body):
             yield ev
+
+    async def switch_pack(self, session_id: str, pack_id: str) -> None:
+        """Change the session's active pack. A pending action belongs to the old pack's
+        conversation, so it is cancelled (and audited) rather than carried across."""
+        async with self._locks[session_id]:
+            session = await self._store.get(session_id)
+            if session is None:
+                raise SessionExpired(session_id)
+            if pack_id not in self._engines or pack_id not in session.pack_ids:
+                raise UnknownPack(pack_id)
+            if pack_id == session.pack_id:
+                return
+
+            def emit(event: dict[str, Any]) -> None:
+                self._events.publish(session_id, event)
+
+            self._actions.discard(session, "switched product", emit)
+            session.pack_id = pack_id
+            await self._save(session)
+            self._events.publish(session_id, {"type": "pack_switched", "pack_id": pack_id})
+            log.info("session %s switched to pack %s", session_id, pack_id)
 
     async def _turn(self, session_id: str, text: str, channel: Channel, body: TurnBody) -> AsyncIterator[EngineEvent]:
         async with self._locks[session_id]:
@@ -121,7 +149,8 @@ class TurnRunner:
                 def emit(event: dict[str, Any]) -> None:
                     self._events.publish(session_id, event)
 
-                async for ev in body(session, self._deps_for(ctx), emit):
+                deps = self._deps_for(ctx, self._engines[session.pack_id].pack.policy)
+                async for ev in body(session, deps, emit):
                     self._events.publish(session_id, ev.model_dump(mode="json"))
                     yield ev
             except asyncio.CancelledError:

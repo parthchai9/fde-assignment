@@ -14,7 +14,7 @@ def ctx(budget_s: float = 5.0) -> CallContext:
 
 
 async def post(backends, key: str, params: dict = DISPUTE) -> dict:
-    body = {"type": "payment_dispute", "loan_id": "HL-20931", "params": params}
+    body = {"type": "payment_dispute", "account_id": "HL-20931", "params": params}
     return await backends.gateway.post_json("serviceops", "/requests", body, ctx(), idempotency_key=key)
 
 

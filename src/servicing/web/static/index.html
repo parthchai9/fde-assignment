@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Loan Servicing Assistant</title>
+  <title>Servicing Assistant</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Loan Servicing Assistant</div>
+    <div class="brand">Servicing Assistant</div>
     <div class="topbar-right">
       <span id="mode" class="badge" hidden></span>
       <span id="who" class="who" hidden></span>
@@ -25,6 +25,7 @@
     </section>
 
     <section id="chat" class="chat" hidden>
+      <div id="packs" class="packs" role="tablist" aria-label="Product" hidden></div>
       <div id="log" class="log" aria-live="polite"></div>
       <div id="suggestions" class="suggestions"></div>
       <div id="voice-bar" class="voice-bar" data-state="off" role="status" aria-live="polite" hidden>
@@ -48,6 +49,9 @@
       <button id="dev-reset" type="button" class="small-btn">Reset all to normal</button>
       <h2>Stub SMS</h2>
       <div id="dev-sms"></div>
+      <h2>Number check</h2>
+      <p class="muted small">Sentences dropped because a figure in them came from no tool.</p>
+      <div id="dev-grounding"></div>
       <h2>Audit trail</h2>
       <table id="dev-audit" class="dev-table calls"></table>
       <h2>Recent backend calls</h2>

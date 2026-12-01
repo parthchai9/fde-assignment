@@ -1,13 +1,21 @@
-"""Deterministic loan calculators. Figures shown to customers come from here, never from the LLM."""
+"""Deterministic calculators and formats. Figures shown to customers come from here, never from the LLM."""
 
 from __future__ import annotations
 
+import calendar
 import math
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
 PrepaymentMode = Literal["reduce_tenure", "reduce_emi"]
+
+
+def add_months(d: date, months: int) -> date:
+    """Calendar months forward (or back, if negative), clamped to the month's last day."""
+    m = d.month - 1 + months
+    y, m = d.year + m // 12, m % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
 def emi(principal: float, annual_rate_pct: float, months: int) -> float:

@@ -1,16 +1,10 @@
 // Single-page UI: simulated login, text chat and voice. Every turn, typed or spoken, arrives as
 // events on the chat WebSocket, so both render the same way (transcript, streamed reply, cards).
 const $ = (id) => document.getElementById(id);
-const SUGGESTIONS = [
-  "My EMI went up this month. Why? And if I prepay ₹50,000 today, how much interest would I save?",
-  "What about reducing the EMI instead?",
-  "Did any of my EMI payments fail in the last 6 months?",
-  "Please dispute that charge",
-  "What are my options to close the loan early?",
-  "Go ahead with a prepayment of ₹50,000",
-];
 
 let ws = null;
+let packs = new Map(); // workflow packs this customer can use: id -> { id, title, suggestions }
+const dropped = []; // sentences the number check dropped this session
 let botBubble = null;
 const proposalCards = new Map(); // proposal id -> confirmation card element
 let pc = null; // voice peer connection
@@ -251,6 +245,13 @@ function onEvent(ev) {
     case "action_update":
       showApproval(ev.proposal_id, ev);
       break;
+    case "pack_switched":
+      setPack(ev.pack_id, true);
+      break;
+    case "grounding_violation":
+      dropped.push(ev);
+      console.warn("number check dropped a sentence", ev.figures, ev.sentence);
+      break;
     case "voice_speech":
       onSpeech(ev.kind);
       break;
@@ -385,6 +386,11 @@ async function refreshDev() {
     tr.appendChild(pillCell);
     systems.appendChild(tr);
   });
+  $("dev-grounding").replaceChildren(
+    ...(dropped.length
+      ? dropped.slice(-5).map((d) => el("div", { class: "sms" }, `${d.sentence} — not from a tool: ${d.figures.join(", ")}`))
+      : [el("div", { class: "muted small" }, "Nothing dropped this session.")]),
+  );
   $("dev-sms").replaceChildren(
     state.stub_sms
       ? el("div", { class: "sms" }, `To mobile ending ${state.stub_sms.to}: your code for "${state.stub_sms.action}" is ${state.stub_sms.code}`)
@@ -432,14 +438,52 @@ function showLogin() {
   $("logout").hidden = true;
 }
 
-function showChat(name) {
+// --- workflow packs: one per product; switching keeps the conversation (ADR-0007) ---
+
+function setPack(id, announce) {
+  const pack = packs.get(id);
+  if (!pack) return;
+  $("packs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pack === id)));
+  $("suggestions").replaceChildren(
+    ...pack.suggestions.map((s) => {
+      const b = el("button", { type: "button" }, s);
+      b.onclick = () => send(s);
+      return b;
+    }),
+  );
+  $("input").placeholder = `Ask about your ${pack.title.toLowerCase()}…`;
+  if (announce) append(el("div", { class: "divider" }, `Now helping with your ${pack.title.toLowerCase()}`));
+}
+
+async function switchPack(id) {
+  const r = await fetch("/api/pack", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pack_id: id }),
+  });
+  if (!r.ok) append(el("div", { class: "msg error" }, "Couldn't switch product. Please try again."));
+  // On success the server's pack_switched event updates every open view of this session.
+}
+
+function showChat(login) {
   $("login").hidden = true;
   $("chat").hidden = false;
-  $("who").textContent = name;
+  $("who").textContent = login.name;
   $("who").hidden = false;
   $("logout").hidden = false;
   $("log").replaceChildren();
   proposalCards.clear();
+  dropped.length = 0;
+  packs = new Map(login.packs.map((p) => [p.id, p]));
+  $("packs").replaceChildren(
+    ...login.packs.map((p) => {
+      const b = el("button", { type: "button", role: "tab", "data-pack": p.id }, p.title);
+      b.onclick = () => b.getAttribute("aria-selected") !== "true" && switchPack(p.id);
+      return b;
+    }),
+  );
+  $("packs").hidden = login.packs.length < 2;
+  setPack(login.pack.id, false);
   $("input").focus();
   connect();
 }
@@ -460,14 +504,9 @@ async function init() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customer_id: c.id }),
       });
-      if (r.ok) showChat(c.name);
+      if (r.ok) showChat(await r.json());
     };
     $("customers").appendChild(b);
-  });
-  SUGGESTIONS.forEach((s) => {
-    const b = el("button", { type: "button" }, s);
-    b.onclick = () => send(s);
-    $("suggestions").appendChild(b);
   });
   $("composer").onsubmit = (e) => {
     e.preventDefault();

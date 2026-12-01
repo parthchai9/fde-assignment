@@ -1,6 +1,7 @@
 """The actions customers can take, and how each is submitted and reported (ADR-0008).
 
-Whether an action needs a one-time code is set here for now; it moves to pack config (ADR-0007).
+Shared by every pack. Whether an action needs a one-time code as well as confirmation is set
+per pack in pack.yaml (ADR-0007), not here.
 """
 
 from __future__ import annotations
@@ -12,7 +13,9 @@ from servicing.tools.base import Proposal, ToolDeps
 
 
 async def submit_to_service_ops(proposal: Proposal, deps: ToolDeps, idempotency_key: str) -> Submission:
-    return await deps.serviceops.submit(deps.ctx, proposal.action, proposal.loan_id, proposal.params, idempotency_key)
+    return await deps.serviceops.submit(
+        deps.ctx, proposal.action, proposal.account_id, proposal.params, idempotency_key
+    )
 
 
 def _dispute_done(p: Proposal, r: ServiceRequest) -> str:
@@ -33,16 +36,9 @@ def _prepayment_done(p: Proposal, r: ServiceRequest) -> str:
 ACTIONS: dict[str, ActionSpec] = {
     spec.name: spec
     for spec in (
+        ActionSpec("payment_dispute", "dispute", submit=submit_to_service_ops, done_text=_dispute_done),
         ActionSpec(
-            "payment_dispute", "dispute", requires_otp=False, submit=submit_to_service_ops, done_text=_dispute_done
-        ),
-        # Moves money: confirmation plus a one-time code.
-        ActionSpec(
-            "part_prepayment",
-            "part-prepayment request",
-            requires_otp=True,
-            submit=submit_to_service_ops,
-            done_text=_prepayment_done,
+            "part_prepayment", "part-prepayment request", submit=submit_to_service_ops, done_text=_prepayment_done
         ),
     )
 }

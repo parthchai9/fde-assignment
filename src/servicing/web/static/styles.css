@@ -116,6 +116,12 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
 .card.unavailable p { margin: 0; padding: 10px 14px; color: var(--error); font-size: 14px; }
 .sources { padding: 6px 14px; font-size: 12px; color: var(--muted); background: var(--bg); }
 
+/* Product switcher (one workflow pack per product). */
+.packs { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; margin-bottom: 10px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.packs button { border: none; background: none; color: var(--muted); padding: 4px 14px; border-radius: 999px; font-size: 13px; }
+.packs button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
+.divider { align-self: center; font-size: 12px; color: var(--muted); padding: 2px 10px; border-top: 1px solid var(--border); }
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
 .suggestions button {
   border: 1px solid var(--border); background: var(--surface); color: var(--text);

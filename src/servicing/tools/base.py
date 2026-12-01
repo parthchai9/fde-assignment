@@ -1,17 +1,18 @@
 """Tool contract: typed arguments in, a sourced result out (ADR-0005).
 
 Tools never take a customer ID argument; the runtime supplies identity through ToolDeps
-(ADR-0008).
+(ADR-0008). Tools live in one shared catalog; a workflow pack enables some of them and supplies
+the policy clauses and action settings they read (ADR-0007).
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from servicing.gateway.adapters.crm import CrmAdapter
 from servicing.gateway.adapters.loans import LoansAdapter
@@ -19,6 +20,10 @@ from servicing.gateway.adapters.payments import PaymentsAdapter
 from servicing.gateway.adapters.policy import PolicyAdapter
 from servicing.gateway.adapters.serviceops import ServiceOpsAdapter
 from servicing.gateway.core import CallContext
+
+
+class NoArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 class Source(BaseModel):
@@ -51,7 +56,7 @@ class Proposal(BaseModel):
     """
 
     action: str  # an ActionSpec name
-    loan_id: str
+    account_id: str  # the loan or card it acts on
     params: dict[str, Any]  # sent to Service Operations as they are
     title: str
     rows: list[list[str]]
@@ -71,10 +76,26 @@ class ToolResult(BaseModel):
 
 
 @dataclass(frozen=True)
+class PackPolicy:
+    """What tools read from the session's workflow pack (ADR-0007): which policy clause applies
+    for each rule type, and which actions need a one-time code as well as confirmation."""
+
+    clauses: Mapping[str, str]  # rule type -> clause ID
+    otp_actions: frozenset[str]
+
+    def clause_id(self, rule: str) -> str:
+        return self.clauses[rule]
+
+    def requires_otp(self, action: str) -> bool:
+        return action in self.otp_actions
+
+
+@dataclass(frozen=True)
 class ToolDeps:
     """What a tool may use. Identity comes from the session, not from the model."""
 
     ctx: CallContext  # customer identity and the turn's deadline
+    pack: PackPolicy
     loans: LoansAdapter
     policy: PolicyAdapter
     crm: CrmAdapter
@@ -91,9 +112,10 @@ class ToolSpec:
     description: str
     args_model: type[BaseModel]
     fn: ToolFn
-    # Spoken before the tool runs when nothing has been said yet this turn (voice only).
-    # Set for tools that are slow enough to leave silence. Moves to pack config (ADR-0007).
-    filler: str | None = None
+    # Checked when a pack enables the tool: the rule types it reads (the pack must define a
+    # clause for each) and the actions it can propose (the pack must allow each).
+    rules: tuple[str, ...] = ()
+    actions: tuple[str, ...] = ()
 
     def input_schema(self) -> dict:
         return self.args_model.model_json_schema()

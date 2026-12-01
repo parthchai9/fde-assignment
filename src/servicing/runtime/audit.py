@@ -24,7 +24,7 @@ class AuditRecord(BaseModel):
     customer_id: str
     proposal_id: str
     action: str
-    loan_id: str
+    account_id: str
     params: dict[str, Any]
     outcome: Outcome
     idempotency_key: str | None = None

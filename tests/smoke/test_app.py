@@ -102,3 +102,18 @@ def test_actions_over_websocket_with_buttons_and_one_time_code(settings):
             ("part_prepayment", "done", "button"),
             ("payment_dispute", "done", "button"),
         ]
+
+
+def test_login_returns_the_customers_pack(settings):
+    with TestClient(create_app(settings)) as client:
+        login = client.post("/api/login", json={"customer_id": "C001"}).json()
+        assert login["pack"]["id"] == "loans" and [p["id"] for p in login["packs"]] == ["loans"]
+        assert login["pack"]["suggestions"]
+        assert client.post("/api/pack", json={"pack_id": "insurance"}).status_code == 400
+
+
+def test_crm_down_at_login_still_signs_in(settings):
+    with TestClient(create_app(settings)) as client:
+        client.put("/api/dev/faults/crm", json={"profile": "down"})
+        login = client.post("/api/login", json={"customer_id": "C002"})
+        assert login.status_code == 200 and [p["id"] for p in login.json()["packs"]] == ["loans"]

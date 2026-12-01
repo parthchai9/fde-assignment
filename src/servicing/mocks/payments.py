@@ -1,6 +1,7 @@
-"""Mock Payments system: EMI debit attempts, failures and bounce charges (synthetic).
+"""Mock Payments system: payments due on each account, failures and bounce charges (synthetic).
+Keyed by account, not loan, so any workflow can use it.
 
-Amounts are the loan's EMI for each rate period, so they match the Loan Management mock.
+EMI amounts are the loan's EMI for each rate period, so they match the Loan Management mock.
 """
 
 from __future__ import annotations
@@ -26,12 +27,13 @@ _REASONS = {
 }
 
 
-def _ok(pid: str, loan: str, due: str, amount: float) -> dict:
+def _ok(pid: str, account: str, due: str, amount: float, paid_on: str | None = None) -> dict:
     return {
         "payment_id": pid,
-        "loan_id": loan,
+        "account_id": account,
         "due_date": due,
         "amount": amount,
+        "paid_on": paid_on or due,
         "status": "success",
         "failure_reason": None,
         "bounce_charge": 0,
@@ -40,9 +42,9 @@ def _ok(pid: str, loan: str, due: str, amount: float) -> dict:
     }
 
 
-def _failed(pid: str, loan: str, due: str, amount: float, reason: str, charge_status: str, recovered: str) -> dict:
+def _failed(pid: str, account: str, due: str, amount: float, reason: str, charge_status: str, recovered: str) -> dict:
     return {
-        **_ok(pid, loan, due, amount),
+        **_ok(pid, account, due, amount, paid_on=recovered),
         "status": "failed",
         "failure_reason": reason,
         "bounce_charge": 590,
@@ -81,39 +83,39 @@ def create_app(faults: FaultInjector) -> FastAPI:
     app = FastAPI(title="Mock Payments (synthetic)")
     faults.register(SYSTEM)
 
-    def owned(customer_id: str, loan_id: str) -> list[dict]:
-        rows = [p for p in _PAYMENTS.get(customer_id, []) if p["loan_id"] == loan_id]
+    def owned(customer_id: str, account_id: str) -> list[dict]:
+        rows = [p for p in _PAYMENTS.get(customer_id, []) if p["account_id"] == account_id]
         if not rows:
-            raise HTTPException(404, "loan not found")
+            raise HTTPException(404, "account not found")
         return rows
 
-    @app.get("/loans/{loan_id}/payments")
-    async def payments(loan_id: str, months: int = 6, x_customer_id: str = Header()) -> dict:
+    @app.get("/accounts/{account_id}/payments")
+    async def payments(account_id: str, months: int = 6, x_customer_id: str = Header()) -> dict:
         await faults.before(SYSTEM, LATENCY["payments"])
         since = _months_back(BUSINESS_DATE, months)
         rows = [
             {**p, "failure_text": _REASONS.get(p["failure_reason"] or "")}
-            for p in owned(x_customer_id, loan_id)
+            for p in owned(x_customer_id, account_id)
             if date.fromisoformat(p["due_date"]) >= since
         ]
         return {
-            "loan_id": loan_id,
+            "account_id": account_id,
             "business_date": BUSINESS_DATE.isoformat(),
             "since": since.isoformat(),
             "payments": rows,
             "as_of": datetime.now(UTC).isoformat(timespec="seconds"),
         }
 
-    @app.get("/loans/{loan_id}/charges/outstanding")
-    async def outstanding(loan_id: str, x_customer_id: str = Header()) -> dict:
+    @app.get("/accounts/{account_id}/charges/outstanding")
+    async def outstanding(account_id: str, x_customer_id: str = Header()) -> dict:
         await faults.before(SYSTEM, LATENCY["charges"])
         items = [
             {"payment_id": p["payment_id"], "kind": "bounce_charge", "amount": p["bounce_charge"]}
-            for p in owned(x_customer_id, loan_id)
+            for p in owned(x_customer_id, account_id)
             if p["charge_status"] == "outstanding"
         ]
         return {
-            "loan_id": loan_id,
+            "account_id": account_id,
             "items": items,
             "total": sum(i["amount"] for i in items),
             "as_of": datetime.now(UTC).isoformat(timespec="seconds"),

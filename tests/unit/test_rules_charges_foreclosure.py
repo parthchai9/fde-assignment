@@ -2,11 +2,12 @@
 
 from datetime import UTC, date, datetime
 
+from servicing.finance import add_months
 from servicing.gateway.adapters.loans import ForeclosureQuote, Loan
 from servicing.gateway.adapters.payments import Payment
 from servicing.gateway.adapters.policy import Clause
 from servicing.rules.charges import review_bounce_charge
-from servicing.rules.foreclosure import add_months, foreclosure_terms
+from servicing.rules.foreclosure import foreclosure_terms
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 BC1 = Clause(
@@ -30,9 +31,10 @@ FC1 = BC1.model_copy(
 def failed(reason: str, due: date, charge: float = 590) -> Payment:
     return Payment(
         payment_id="P1",
-        loan_id="L1",
+        account_id="L1",
         due_date=due,
         amount=24_471,
+        paid_on=None,
         status="failed",
         failure_reason=reason,
         failure_text=reason,
@@ -116,3 +118,4 @@ def test_add_months_clamps_to_month_end():
     assert add_months(date(2025, 1, 31), 1) == date(2025, 2, 28)
     assert add_months(date(2024, 1, 31), 1) == date(2024, 2, 29)
     assert add_months(date(2025, 11, 15), 3) == date(2026, 2, 15)
+    assert add_months(date(2026, 12, 1), -12) == date(2025, 12, 1)

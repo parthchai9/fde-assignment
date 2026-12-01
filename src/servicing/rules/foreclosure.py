@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel, ConfigDict, Field
+
+from servicing.finance import add_months
 from servicing.gateway.adapters.loans import ForeclosureQuote, Loan
 from servicing.gateway.adapters.policy import Clause
 from servicing.rules.prepayment import individual_floating
+
+
+class ForeclosureParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lock_in_months: int = Field(ge=0)
+    charge_pct_individual_floating: float
+    charge_pct_other: float
 
 
 @dataclass(frozen=True)
@@ -24,18 +33,12 @@ class ForeclosureTerms:
     clause_id: str
 
 
-def add_months(d: date, months: int) -> date:
-    m = d.month - 1 + months
-    y, m = d.year + m // 12, m % 12 + 1
-    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
-
-
 def foreclosure_terms(
     clause: Clause, loan: Loan, quote: ForeclosureQuote, unpaid_charges: float | None
 ) -> ForeclosureTerms:
-    p = clause.params
-    eligible_from = add_months(loan.disbursed_on, int(p["lock_in_months"]))
-    pct = float(p["charge_pct_individual_floating"] if individual_floating(loan) else p["charge_pct_other"])
+    p = ForeclosureParams.model_validate(clause.params)
+    eligible_from = add_months(loan.disbursed_on, p.lock_in_months)
+    pct = p.charge_pct_individual_floating if individual_floating(loan) else p.charge_pct_other
     charge = round(quote.principal_outstanding * pct / 100, 2)
     total = None
     if unpaid_charges is not None:

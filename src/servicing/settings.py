@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -37,6 +38,9 @@ class Settings(BaseSettings):
     # Actions (ADR-0008): how long a proposal waits for approval, and wrong one-time codes allowed.
     action_ttl_s: float = 300.0
     otp_max_attempts: int = 3
+
+    # Workflow packs (ADR-0007): one folder per pack, validated at startup.
+    packs_dir: Path = Path(__file__).resolve().parents[2] / "packs"
 
     max_tool_rounds: int = 4
     # Simulated time-to-first-token of the scripted LLM (labelled mocked in any measurement).
