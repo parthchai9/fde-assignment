@@ -1,9 +1,9 @@
 # Plan
-Deadline: TBD | Build phase: not started | Build time budget: ~3 days (A§5)
+Deadline: TBD | Build phase: started (2026-12-01) | Build time budget: ~3 days (A§5)
 
 ## Phases
 - [x] 0 Discovery: /kickoff, fill requirements.md
-- [ ] 1 Decisions: settle the items below as ADRs
+- [x] 1 Decisions: settle the items below as ADRs (12 is written last, from the ADRs)
 - [ ] 2 Walking skeleton: thinnest end-to-end path, fakes everywhere, one-command run
 - [ ] 3 Depth: build the parts that show judgment
 - [ ] 4 Measure: latency harness, real numbers
