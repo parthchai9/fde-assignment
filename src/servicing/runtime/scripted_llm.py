@@ -10,10 +10,9 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
-from collections.abc import AsyncIterator, Sequence
-from datetime import date
+from collections.abc import AsyncIterator, Iterable, Sequence
 
-from servicing.finance import format_inr
+from servicing.finance import format_date, format_inr
 from servicing.runtime.llm import LLMEvent, TextDelta, ToolCallsRequested
 from servicing.runtime.messages import Message, ToolCall, ToolResultMsg, UserMsg
 from servicing.tools.base import ToolSpec, ToolStatus
@@ -51,9 +50,32 @@ def _wants_lower_emi(t: str) -> bool:
     return bool(re.search(r"(reduc|lower|smaller|less|decreas)\w*\s+(my\s+|the\s+)?emi|emi\s+instead", t))
 
 
-def _long_date(iso: str) -> str:
-    d = date.fromisoformat(iso)
-    return f"{d.day} {d.strftime('%B %Y')}"
+def _disputable_payment(messages: Iterable[Message]) -> str | None:
+    """The most recent failed payment whose charge get_failed_payments judged reversible."""
+    for m in reversed(list(messages)):
+        if (
+            isinstance(m, ToolResultMsg)
+            and m.name == "get_failed_payments"
+            and m.result.status != ToolStatus.UNAVAILABLE
+        ):
+            return next((f["payment_id"] for f in m.result.data["failed"] if f["verdict"] == "reversible"), None)
+    return None
+
+
+def _last_args(messages: Sequence[Message], tool: str) -> dict | None:
+    return next((m.args for m in reversed(messages) if isinstance(m, ToolResultMsg) and m.name == tool), None)
+
+
+_UNAVAILABLE = {
+    "get_rate_history": "your rate history",
+    "get_loan_summary": "your loan details",
+    "simulate_prepayment": "that prepayment simulation",
+    "get_failed_payments": "your payment history",
+    "get_prepayment_options": "your prepayment options",
+    "get_service_requests": "your service requests",
+    "propose_payment_dispute": "what I need to raise that dispute",
+    "propose_part_prepayment": "what I need to set up that prepayment",
+}
 
 
 class ScriptedLLM:
@@ -71,7 +93,7 @@ class ScriptedLLM:
         done = {m.name: m for m in history[turn_start + 1 :] if isinstance(m, ToolResultMsg)}
         available = {t.name for t in tools}
 
-        plan, ask = self._plan(user_text, history[:turn_start])
+        plan, ask = self._plan(user_text, history[:turn_start], done)
         plan = [(name, args) for name, args in plan if name in available]
         missing = [(name, args) for name, args in plan if name not in done]
         if missing:
@@ -82,8 +104,8 @@ class ScriptedLLM:
             ask
             or " ".join(self._compose(name, done[name]) for name, _ in plan)
             or (
-                "I can explain changes to your EMI, show your loan details, or simulate a prepayment. "
-                "What would you like to do?"
+                "I can explain changes to your EMI, simulate or make a prepayment, check failed payments "
+                "and dispute charges, or go through your options to close the loan. What would you like to do?"
             )
         )
         await asyncio.sleep(self._ttft_s)
@@ -92,15 +114,50 @@ class ScriptedLLM:
             if self._token_gap_s:
                 await asyncio.sleep(self._token_gap_s)
 
-    def _plan(self, t: str, earlier: Sequence[Message]) -> tuple[list[tuple[str, dict]], str | None]:
+    def _plan(
+        self, t: str, earlier: Sequence[Message], done: dict[str, ToolResultMsg]
+    ) -> tuple[list[tuple[str, dict]], str | None]:
+        """Called again after each round of tool results, so a step can depend on an earlier one."""
         plan: list[tuple[str, dict]] = []
+        payments = re.search(r"\bfail|bounce|missed (an |my |a )?(emi|payment)|declined", t)
+        dispute = re.search(r"disput|revers|refund|waive", t)
+        options = re.search(
+            r"option|forecl|pre-?clos|close (my |the )?loan|pay (it |the loan |my loan )?off|without (a |any )?penalty",
+            t,
+        )
+        status = re.search(r"\bstatus\b|go(ne)? through|my requests?\b|\btrack|\bticket", t)
+        request = re.search(
+            r"\b(go ahead|proceed|submit|place|book|start|make|raise)\b[^.?!]{0,40}pre-?pay"
+            r"|pre-?pay\w*[^.?!]{0,20}\brequest\b",
+            t,
+        )
+
+        if status:
+            plan.append(("get_service_requests", {}))
+        if dispute:
+            payment_id = _disputable_payment(earlier)
+            if payment_id is None:  # look the payments up first; the dispute follows in the next round
+                plan.append(("get_failed_payments", {}))
+                payment_id = _disputable_payment(done.values())
+            if payment_id:
+                plan.append(("propose_payment_dispute", {"payment_id": payment_id}))
+        elif payments:
+            plan.append(("get_failed_payments", {}))
+        if options:
+            plan.append(("get_prepayment_options", {}))
+        if request:
+            previous = _last_args(earlier, "simulate_prepayment") or {}
+            amount = parse_amount(t) or previous.get("amount")
+            if amount is None:
+                return plan, "How much would you like to prepay?"
+            mode = "reduce_emi" if _wants_lower_emi(t) else previous.get("mode", "reduce_tenure")
+            plan.append(("propose_part_prepayment", {"amount": amount, "mode": mode}))
+        if plan:
+            return plan, None
+
         if re.search(r"\bwhy\b|went up|increase|higher|gone up|changed", t):
             plan.append(("get_rate_history", {}))
-
-        previous = next(
-            (m.args for m in reversed(earlier) if isinstance(m, ToolResultMsg) and m.name == "simulate_prepayment"),
-            None,
-        )
+        previous = _last_args(earlier, "simulate_prepayment")
         amount = parse_amount(t)
         prepay = re.search(r"pre-?pay|part[- ]payment|pay (an )?extra|lump ?sum", t)
         follow_up = previous is not None and re.search(r"instead|what about|what if", t)
@@ -119,12 +176,7 @@ class ScriptedLLM:
     def _compose(name: str, msg: ToolResultMsg) -> str:
         r = msg.result
         if r.status is ToolStatus.UNAVAILABLE:
-            what = {
-                "get_rate_history": "your rate history",
-                "get_loan_summary": "your loan details",
-                "simulate_prepayment": "that prepayment simulation",
-            }.get(name, "that information")
-            return f"I couldn't get {what} just now."
+            return f"I couldn't get {_UNAVAILABLE.get(name, 'that information')} just now."
         reply = ScriptedLLM._compose_ok(name, r.data)
         if r.status is ToolStatus.DEGRADED and any(src.stale for src in r.sources):
             reply += " The policy details are from a recent saved copy, as the policy system is unavailable right now."
@@ -139,7 +191,7 @@ class ScriptedLLM:
             reply = (
                 f"Your EMI changed from {format_inr(prev['emi'])} to {format_inr(latest['emi'])} because "
                 f"your floating rate was reset from {prev['annual_rate_pct']:.2f}% to "
-                f"{latest['annual_rate_pct']:.2f}% on {_long_date(latest['effective'])}."
+                f"{latest['annual_rate_pct']:.2f}% on {format_date(latest['effective'])}."
             )
             if d["policy"]:
                 reply += f" Under clause {d['policy']['clause_id']}, the EMI is recalculated at each benchmark reset."
@@ -167,10 +219,97 @@ class ScriptedLLM:
             if d["charge"] == 0:
                 return reply + f" There's no prepayment charge on your loan (clause {d['clause_id']})."
             return reply + f" A prepayment charge of {format_inr(d['charge'])} applies (clause {d['clause_id']})."
+        if name == "get_failed_payments":
+            return _compose_failed_payments(d)
+        if name == "get_prepayment_options":
+            return _compose_options(d)
+        if name == "get_service_requests":
+            labels = {"payment_dispute": "a charge dispute", "part_prepayment": "a part-prepayment"}
+            if not d["requests"]:
+                return "You have no service requests yet."
+            items = [f"{r['request_id']}, {labels.get(r['type'], r['type'])}, is {r['status']}" for r in d["requests"]]
+            return "Your requests: " + "; ".join(items) + "."
+        if name in ("propose_payment_dispute", "propose_part_prepayment"):
+            # Reached only when nothing was proposed: an approved proposal ends the turn with its own question.
+            what = "raise that dispute" if name == "propose_payment_dispute" else "place that prepayment"
+            return f"I can't {what}: {d['reason']}."
         if name == "get_loan_summary":
             return (
                 f"Your loan {d['loan_id']} has {format_inr(d['outstanding_principal'])} outstanding at "
                 f"{d['annual_rate_pct']:.2f}%. Your EMI is {format_inr(d['current_emi'])}, next due on "
-                f"{_long_date(d['next_emi_date'])}."
+                f"{format_date(d['next_emi_date'])}."
             )
         return ""
+
+
+def _compose_failed_payments(d: dict) -> str:
+    failed = d["failed"]
+    since = format_date(d["since"])
+    if not failed:
+        return f"You've had no failed EMI payments since {since}."
+    parts = [f"You had {len(failed)} failed EMI payment{'s' if len(failed) > 1 else ''} since {since}."]
+    for f in failed:
+        charge = format_inr(f["charge"])
+        sentence = f"The EMI due on {format_date(f['due_date'])} failed: {f['reason'].lower()}"
+        if f["recovered_on"]:
+            sentence += f", and was collected on {format_date(f['recovered_on'])}"
+        verdict = f["verdict"]
+        if verdict == "applies":
+            sentence += f". The {charge} bounce charge applies under clause {d['clause_id']}."
+        elif verdict == "reversible":
+            sentence += (
+                f". That was an error at our end, so under clause {d['clause_id']} the {charge} bounce charge "
+                "shouldn't apply, and I can raise a dispute to reverse it."
+            )
+        elif verdict == "not_reversible":
+            sentence += f". The {charge} charge can't be reversed now: {f['verdict_reason']}."
+        elif verdict == "no_charge":
+            sentence += "."
+        else:
+            sentence += f". I couldn't check its {charge} charge against policy just now."
+        parts.append(sentence)
+    return " ".join(parts)
+
+
+def _compose_options(d: dict) -> str:
+    parts = []
+    pp, fc = d["part_prepayment"], d["foreclosure"]
+    if pp:
+        cost = "free of charge" if pp["charge_pct"] == 0 else f"with a {pp['charge_pct']:g}% charge"
+        parts.append(
+            f"You can part-prepay any amount from {format_inr(pp['min_amount'])} {cost} (clause {pp['clause_id']})."
+        )
+    if fc is None:
+        parts.append("I couldn't check the foreclosure rules just now.")
+        return " ".join(parts)
+    if not fc["allowed"]:
+        parts.append(
+            f"Foreclosure isn't possible until {format_date(fc['eligible_from'])}, when the lock-in period ends "
+            f"(clause {fc['clause_id']})."
+        )
+        return " ".join(parts)
+    charge = (
+        "there's no foreclosure charge on your loan"
+        if fc["charge"] == 0
+        else f"a foreclosure charge of {format_inr(fc['charge'])} applies"
+    )
+    parts.append(
+        f"You can also foreclose: the lock-in ended on {format_date(fc['eligible_from'])}, and {charge} "
+        f"(clause {fc['clause_id']})."
+    )
+    if fc["total"] is None:
+        parts.append("I couldn't check your unpaid charges just now, so I can't give the full foreclosure amount.")
+        return " ".join(parts)
+    pieces = [
+        f"{format_inr(fc['principal'])} principal",
+        f"{format_inr(fc['interest_accrued'])} interest since your last EMI",
+    ]
+    if fc["unpaid_charges"]:
+        pieces.append(f"{format_inr(fc['unpaid_charges'])} of unpaid charges")
+    if fc["charge"]:
+        pieces.append(f"the {format_inr(fc['charge'])} foreclosure charge")
+    parts.append(
+        f"Paying it off today would take {format_inr(fc['total'])}: {', '.join(pieces[:-1])} and {pieces[-1]}. "
+        f"That quote is valid until {format_date(fc['valid_until'])}."
+    )
+    return " ".join(parts)

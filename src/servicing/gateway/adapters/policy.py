@@ -4,6 +4,7 @@ when the system is down; the result says so and when it was fetched (ADR-0006)."
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -16,7 +17,7 @@ class Clause(BaseModel):
     clause_id: str
     title: str
     text: str
-    params: dict[str, float | str]
+    params: dict[str, Any]  # typed by the rule that reads them (servicing.rules)
     effective_from: date
     version: str
     synthetic: bool

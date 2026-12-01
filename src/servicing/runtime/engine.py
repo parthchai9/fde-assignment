@@ -1,8 +1,9 @@
 """Query engine: model-driven tool loop over deterministic, sourced tools (ADR-0005).
 
 The model chooses tools and explains results; tools fetch and compute. Independent tool calls
-in one step run in parallel. Grounding check, confirmation flow and cancellation land in the
-depth phase.
+in one step run in parallel. When a tool proposes an action, the runtime holds it for approval
+and asks the templated confirmation question itself, ending the turn: the model never words
+what the customer agrees to (ADR-0008).
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ValidationError
 
@@ -21,12 +22,16 @@ from servicing.runtime.messages import AssistantMsg, ToolCall, ToolResultMsg, Us
 from servicing.runtime.session import Session
 from servicing.tools.base import Card, Source, ToolDeps, ToolRegistry, ToolResult, ToolStatus
 
+if TYPE_CHECKING:
+    from servicing.runtime.actions import ActionFlow
+
 log = logging.getLogger("servicing.engine")
 
 SYSTEM_PROMPT = """You are a servicing assistant for a lending company, talking to an authenticated \
 customer about their own accounts. Use tools for every figure: never calculate or estimate numbers \
 yourself, and only state numbers that tools returned. If a tool is unavailable, say what you couldn't \
-check. Keep answers short and plain."""
+check. Keep answers short and plain. To take an action, call its propose_ tool: the customer then \
+confirms it, so never say an action is done unless the conversation shows it was."""
 
 
 class TextOut(BaseModel):
@@ -40,6 +45,14 @@ class ToolStarted(BaseModel):
     name: str
 
 
+class ProposalView(BaseModel):
+    """What the UI needs to render approval controls on a confirmation card."""
+
+    id: str
+    requires_otp: bool
+    otp_to: str | None = None
+
+
 class ToolFinished(BaseModel):
     type: Literal["tool_finished"] = "tool_finished"
     call_id: str
@@ -50,6 +63,7 @@ class ToolFinished(BaseModel):
     sources: list[Source] = []
     error: str | None = None
     notes: list[str] = []
+    proposal: ProposalView | None = None
 
 
 EngineEvent = TextOut | ToolStarted | ToolFinished
@@ -59,9 +73,10 @@ INTERRUPTED = " [interrupted by the customer]"
 
 
 class Engine:
-    def __init__(self, llm: LLM, registry: ToolRegistry, *, max_rounds: int = 4):
+    def __init__(self, llm: LLM, registry: ToolRegistry, *, actions: ActionFlow | None = None, max_rounds: int = 4):
         self._llm = llm
         self._registry = registry
+        self._actions = actions
         self._max_rounds = max_rounds
 
     async def respond(self, session: Session, user_text: str, deps: ToolDeps) -> AsyncIterator[EngineEvent]:
@@ -106,8 +121,18 @@ class Engine:
                     )
                 session.history.append(AssistantMsg(text=INTERRUPTED.strip()))
                 raise
+            prompt = None
             for call, (result, ms) in zip(calls, outcomes, strict=True):
                 session.history.append(ToolResultMsg(call_id=call.id, name=call.name, args=call.args, result=result))
+                view = None
+                if result.proposal is not None:
+                    if self._actions is None:
+                        raise RuntimeError(f"tool {call.name} proposed an action but no action flow is configured")
+                    pending = self._actions.propose(session, result.proposal)
+                    view = ProposalView(
+                        id=pending.id, requires_otp=result.proposal.requires_otp, otp_to=result.proposal.otp_to
+                    )
+                    prompt = result.proposal.prompt
                 yield ToolFinished(
                     call_id=call.id,
                     name=call.name,
@@ -117,7 +142,13 @@ class Engine:
                     sources=result.sources,
                     error=result.error,
                     notes=result.notes,
+                    proposal=view,
                 )
+            if prompt is not None:
+                # The confirmation question comes from the proposal's template, not the model.
+                session.history.append(AssistantMsg(text=prompt))
+                yield TextOut(text=prompt)
+                return
 
         log.warning("max tool rounds (%d) reached in session %s", self._max_rounds, session.id)
         session.history.append(AssistantMsg(text=GIVE_UP))

@@ -52,6 +52,14 @@ Status: accepted    Date: 2026-12-01
    - an instruction hidden in a CRM note.
    The pass rate against real Claude is reported from a run, never estimated.
 
+## Amendment (2026-12-01, build)
+How the action sequence behaves in the build, where the decision above left room:
+- **The runtime asks the question.** When a `propose_*` tool returns a proposal, the engine puts the proposal's templated question to the customer and ends the turn. The model never words what the customer agrees to, on screen or in speech.
+- **Only a short, plain yes or no counts.** Every word must come from a small yes or no vocabulary (at most five words). Anything else, such as "yes, but what about the EMI?", goes to the model as a normal turn and the proposal keeps waiting until it expires.
+- **The code can also be typed or spoken in the conversation,** not only entered in the card. It is still compared in code, and three wrong codes cancel the request.
+- **Buttons are turns too.** A button press or code entered in the app runs as a `ui` turn through the same per-session lock and save. On a live voice call, its reply is also spoken.
+- **Spoken questions avoid reply words.** The voice echo guard drops speech that matches what the bot just said, so a question containing "yes" or "go ahead" would swallow the customer's answer. The question templates avoid those words, and a test checks this.
+
 ## Trade-offs accepted
 - Off-policy or unhelpful prose isn't blocked at runtime. It's limited by the instructions, the disclosures and the adversarial test set.
 - The simulated login and stub OTP prove where the controls go, not real authentication.

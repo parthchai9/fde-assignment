@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 PrepaymentMode = Literal["reduce_tenure", "reduce_emi"]
@@ -73,3 +74,9 @@ def format_inr(amount: float) -> str:
             groups.insert(0, head)
         s = ",".join(groups) + "," + tail
     return f"{sign}₹{s}"
+
+
+def format_date(value: date | str) -> str:
+    """Long form for customers and speech: 2026-11-01 -> 1 November 2026."""
+    d = date.fromisoformat(value) if isinstance(value, str) else value
+    return f"{d.day} {d.strftime('%B %Y')}"

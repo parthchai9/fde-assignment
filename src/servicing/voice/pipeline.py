@@ -6,9 +6,9 @@ guard and a shorter end-of-turn fallback.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
-from collections.abc import Callable
-from typing import Any
 
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
@@ -32,17 +32,15 @@ from pipecat.turns.user_stop.turn_analyzer_user_turn_stop_strategy import TurnAn
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from servicing.runtime.turns import TurnRunner
+from servicing.runtime.turns import SessionEvents, TurnRunner
 from servicing.settings import Settings
-from servicing.voice.bridge import EngineLLMService
+from servicing.voice.bridge import EngineLLMService, SpokenUiTurns
 from servicing.voice.echo_guard import EchoAwareUserTurnStartStrategy, RecentBotSpeech
-from servicing.voice.speech_text import speech_transform
+from servicing.voice.speech_text import speech_transform, to_speech
 
 log = logging.getLogger("servicing.voice")
 
 GREETING = "Hi, I'm listening. How can I help with your loan?"
-
-Publish = Callable[[dict[str, Any]], None]
 
 
 async def run_voice_session(
@@ -52,8 +50,11 @@ async def run_voice_session(
     turns: TurnRunner,
     fillers: dict[str, str],
     settings: Settings,
-    publish: Publish,
+    events: SessionEvents,
 ) -> None:
+    def publish(event: dict) -> None:
+        events.publish(session_id, event)
+
     key = settings.deepgram_api_key.get_secret_value() if settings.deepgram_api_key else ""
     transport = SmallWebRTCTransport(
         webrtc_connection=connection,
@@ -110,12 +111,28 @@ async def run_voice_session(
     runner = WorkerRunner(handle_sigint=False)
     await runner.add_workers(worker)
 
+    # Replies to buttons and codes entered in the app ("ui" turns) are spoken too, so a customer
+    # on a voice call hears "Done, dispute SR-10001 is raised" after tapping Confirm.
+    session_events = events.subscribe(session_id)
+
+    async def speak_ui_turns() -> None:
+        spoken = SpokenUiTurns()
+        while True:
+            text = spoken.feed(await session_events.get())
+            if text:
+                recent.add(to_speech(text))
+                await worker.queue_frames([TTSSpeakFrame(text)])
+
+    speaker: asyncio.Task | None = None
+
     @transport.event_handler("on_client_connected")
     async def _connected(_transport, _client):
+        nonlocal speaker
         log.info("voice connected: session %s", session_id)
         publish({"type": "voice_state", "state": "connected"})
         recent.add(GREETING)
         await worker.queue_frames([TTSSpeakFrame(GREETING)])
+        speaker = asyncio.create_task(speak_ui_turns())
 
     @transport.event_handler("on_client_disconnected")
     async def _disconnected(_transport, _client):
@@ -123,4 +140,11 @@ async def run_voice_session(
         publish({"type": "voice_state", "state": "disconnected"})
         await runner.cancel()
 
-    await runner.run()
+    try:
+        await runner.run()
+    finally:
+        if speaker is not None:
+            speaker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await speaker
+        events.unsubscribe(session_id, session_events)

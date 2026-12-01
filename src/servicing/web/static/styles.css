@@ -69,6 +69,8 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
 
 .chat { width: 100%; max-width: 760px; display: flex; flex-direction: column; min-height: 0; }
 .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+/* The log scrolls; its items keep their size instead of shrinking to fit (cards clip their overflow). */
+.log > * { flex-shrink: 0; }
 .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; }
 .msg.user { align-self: flex-end; background: var(--user-bubble); color: var(--accent-text); }
 .msg.bot { align-self: flex-start; background: var(--bot-bubble); border: 1px solid var(--border); }
@@ -87,6 +89,28 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
 .card .kv td:first-child { color: var(--muted); width: 45%; }
 .card.unavailable { border-color: var(--error); }
 .card.degraded { border-color: var(--warn-text); }
+
+/* Confirmation card: approval controls, then the outcome in place of them. */
+.card.confirm { border-color: var(--accent); }
+.approval { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.approval:empty { display: none; }
+.approval button { padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 14px; }
+.approval .primary { border: none; background: var(--accent); color: var(--accent-text); }
+.approval .secondary { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.approval .hint { font-size: 12px; color: var(--muted); width: 100%; }
+.approval .hint.bad { color: var(--error); }
+.approval .otp { display: flex; gap: 8px; flex-wrap: wrap; }
+.approval .otp input {
+  width: 9em; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; letter-spacing: 0.15em;
+}
+.approval .status { font-size: 14px; }
+.approval .status.ok { color: var(--speak); }
+.approval .status.bad { color: var(--error); }
+.approval .status.warn { color: var(--warn-text); }
+.approval .status.muted { color: var(--muted); }
+.msg.user.ui { font-size: 13px; padding: 4px 12px; opacity: 0.85; }
+.sms { padding: 8px 10px; margin-bottom: 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); }
 .notes { padding: 8px 14px; font-size: 13px; background: var(--warn-bg); color: var(--warn-text); }
 .stale { color: var(--warn-text); }
 .card.unavailable p { margin: 0; padding: 10px 14px; color: var(--error); font-size: 14px; }

@@ -4,11 +4,15 @@ const $ = (id) => document.getElementById(id);
 const SUGGESTIONS = [
   "My EMI went up this month. Why? And if I prepay ₹50,000 today, how much interest would I save?",
   "What about reducing the EMI instead?",
-  "When is my next EMI due?",
+  "Did any of my EMI payments fail in the last 6 months?",
+  "Please dispute that charge",
+  "What are my options to close the loan early?",
+  "Go ahead with a prepayment of ₹50,000",
 ];
 
 let ws = null;
 let botBubble = null;
+const proposalCards = new Map(); // proposal id -> confirmation card element
 let pc = null; // voice peer connection
 let micStream = null;
 
@@ -25,7 +29,7 @@ function append(node) {
 }
 
 function renderCard(ev) {
-  const card = el("div", { class: "card" });
+  const card = el("div", { class: ev.card?.kind === "confirm" ? "card confirm" : "card" });
   if (ev.status !== "ok") {
     card.classList.add("unavailable");
     card.appendChild(el("p", {}, `Couldn't load ${ev.name.replaceAll("_", " ")}: ${ev.error ?? "unavailable"}`));
@@ -50,6 +54,11 @@ function renderCard(ev) {
     table.appendChild(tr);
   });
   card.appendChild(table);
+  if (ev.proposal) {
+    card.appendChild(el("div", { class: "approval" }));
+    proposalCards.set(ev.proposal.id, card);
+    showApproval(ev.proposal.id, { stage: "confirm" });
+  }
   ev.notes.forEach((n) => card.appendChild(el("div", { class: "notes" }, `⚠ ${n}`)));
   if (ev.sources.length) {
     const src = el("div", { class: "sources" }, "Source — ");
@@ -146,13 +155,65 @@ function stopMeters() {
   [...$("voice-viz").children].forEach((bar) => bar.style.removeProperty("--lvl"));
 }
 
+// --- confirmation cards (ADR-0008): approval happens here or by saying yes/no; code decides ---
+
+function sendAction(proposalId, decision, otp) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: "action", proposal_id: proposalId, decision, otp }));
+}
+
+function button(label, cls, onclick) {
+  const b = el("button", { type: "button", class: cls }, label);
+  b.onclick = onclick;
+  return b;
+}
+
+const FINAL_STAGES = { done: "ok", failed: "bad", unknown: "warn", cancelled: "muted", expired: "muted", otp_failed: "bad", stale: "muted" };
+
+function showApproval(id, update) {
+  const card = proposalCards.get(id);
+  if (!card) return;
+  const box = card.querySelector(".approval");
+  box.replaceChildren();
+  if (update.stage === "confirm") {
+    box.append(
+      button("Confirm", "primary", () => sendAction(id, "confirm")),
+      button("Cancel", "secondary", () => sendAction(id, "cancel")),
+      el("span", { class: "hint" }, "or say yes or no"),
+    );
+  } else if (update.stage === "otp") {
+    const form = el("form", { class: "otp" });
+    const input = el("input", {
+      inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", pattern: "[0-9]{6}",
+      placeholder: "6-digit code", "aria-label": "One-time code",
+    });
+    form.append(input, button("Verify", "primary", () => {}), button("Cancel", "secondary", () => sendAction(id, "cancel")));
+    form.querySelector(".primary").type = "submit";
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      sendAction(id, "otp", input.value.trim());
+      input.value = "";
+    };
+    box.appendChild(form);
+    const hint = `Code sent to mobile ending ${update.otp_to ?? ""} (demo: shown in the Dev panel)`;
+    box.appendChild(el("div", { class: update.error ? "hint bad" : "hint" }, update.error ?? hint));
+    input.focus();
+  } else if (update.stage === "submitting") {
+    box.appendChild(el("div", { class: "status" }, "Submitting…"));
+  } else if (update.stage in FINAL_STAGES) {
+    const text = update.stage === "stale" ? "No longer pending." : update.message ?? update.stage;
+    box.appendChild(el("div", { class: `status ${FINAL_STAGES[update.stage]}` }, text));
+    proposalCards.delete(id);
+  }
+}
+
 function onEvent(ev) {
   switch (ev.type) {
     case "turn_start": {
       floor.turn = true;
       updateFloor();
       botBubble = null;
-      const bubble = el("div", { class: "msg user" });
+      const bubble = el("div", { class: ev.channel === "ui" ? "msg user ui" : "msg user" });
       if (ev.channel === "voice") bubble.appendChild(el("span", { class: "channel" }, "🎙"));
       bubble.appendChild(document.createTextNode(ev.user_text));
       append(bubble);
@@ -186,6 +247,9 @@ function onEvent(ev) {
         setVoiceState("listening");
         updateFloor();
       }
+      break;
+    case "action_update":
+      showApproval(ev.proposal_id, ev);
       break;
     case "voice_speech":
       onSpeech(ev.kind);
@@ -321,6 +385,21 @@ async function refreshDev() {
     tr.appendChild(pillCell);
     systems.appendChild(tr);
   });
+  $("dev-sms").replaceChildren(
+    state.stub_sms
+      ? el("div", { class: "sms" }, `To mobile ending ${state.stub_sms.to}: your code for "${state.stub_sms.action}" is ${state.stub_sms.code}`)
+      : el("div", { class: "muted small" }, "No code waiting."),
+  );
+  const audit = $("dev-audit");
+  audit.replaceChildren();
+  state.audit.forEach((r) => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, r.at.slice(11, 19)));
+    tr.appendChild(el("td", {}, r.action.replace("_", " ")));
+    tr.appendChild(el("td", r.outcome === "done" ? {} : { class: "bad" }, r.outcome + (r.reconciled ? " (reconciled)" : "")));
+    tr.appendChild(el("td", {}, [r.request_id, r.confirmed_via, r.otp && r.otp !== "not_required" ? `otp ${r.otp}` : null].filter(Boolean).join(" · ")));
+    audit.appendChild(tr);
+  });
   const calls = $("dev-calls");
   calls.replaceChildren();
   state.calls.forEach((c) => {
@@ -360,6 +439,7 @@ function showChat(name) {
   $("who").hidden = false;
   $("logout").hidden = false;
   $("log").replaceChildren();
+  proposalCards.clear();
   $("input").focus();
   connect();
 }

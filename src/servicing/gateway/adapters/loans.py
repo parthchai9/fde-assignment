@@ -24,6 +24,7 @@ class Loan(BaseModel):
     annual_rate_pct: float
     remaining_months: int
     current_emi: float
+    disbursed_on: date
     next_emi_date: date
     as_of: datetime
 
@@ -41,6 +42,16 @@ class RateHistory(BaseModel):
     as_of: datetime
 
 
+class ForeclosureQuote(BaseModel):
+    loan_id: str
+    quote_date: date
+    valid_until: date
+    principal_outstanding: float
+    interest_accrued: float
+    interest_days: int
+    as_of: datetime
+
+
 class LoansAdapter:
     def __init__(self, gateway: Gateway):
         self._gw = gateway
@@ -55,3 +66,7 @@ class LoansAdapter:
     async def rate_history(self, ctx: CallContext, loan_id: str) -> RateHistory:
         fetched = await self._gw.get_json(SYSTEM, f"/loans/{loan_id}/rate-history", ctx)
         return RateHistory.model_validate(fetched.data)
+
+    async def foreclosure_quote(self, ctx: CallContext, loan_id: str) -> ForeclosureQuote:
+        fetched = await self._gw.get_json(SYSTEM, f"/loans/{loan_id}/foreclosure-quote", ctx)
+        return ForeclosureQuote.model_validate(fetched.data)

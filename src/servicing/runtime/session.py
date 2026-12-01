@@ -3,11 +3,27 @@
 from __future__ import annotations
 
 import uuid
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
 from servicing.runtime.messages import Message
+from servicing.tools.base import Proposal
+
+
+class PendingAction(BaseModel):
+    """A proposal awaiting the customer's approval (ADR-0008). Lives in the session, so any
+    instance can pick up the customer's "yes" (ADR-0009)."""
+
+    id: str
+    proposal: Proposal
+    created_at: float  # epoch seconds; proposals expire
+    stage: Literal["confirm", "otp"] = "confirm"
+    idempotency_key: str | None = None
+    otp: str | None = None  # stub one-time code; a real one lives with the OTP provider, not here
+    otp_attempts: int = 0
+    confirmed_via: Literal["button", "utterance"] | None = None
+    utterance: str | None = None
 
 
 class Session(BaseModel):
@@ -15,6 +31,7 @@ class Session(BaseModel):
     customer_id: str
     version: int = 0
     history: list[Message] = []
+    pending_action: PendingAction | None = None
 
 
 class VersionConflict(Exception):

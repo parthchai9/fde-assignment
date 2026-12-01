@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Dev panel and /api/dev/* (fault injection, breaker state). Local demo only: unauthenticated.
     dev_panel: bool = True
 
+    # Actions (ADR-0008): how long a proposal waits for approval, and wrong one-time codes allowed.
+    action_ttl_s: float = 300.0
+    otp_max_attempts: int = 3
+
     max_tool_rounds: int = 4
     # Simulated time-to-first-token of the scripted LLM (labelled mocked in any measurement).
     scripted_ttft_s: float = 0.35

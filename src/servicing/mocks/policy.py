@@ -35,6 +35,34 @@ _CLAUSES: dict[str, dict] = {
         "effective_from": "2024-04-01",
         "version": "2",
     },
+    "BC-1": {
+        "title": "Bounce charges",
+        "text": (
+            "A bounce charge of ₹590 (including GST) applies when an EMI debit fails for a reason on the "
+            "customer's side, such as insufficient funds or a cancelled mandate. No charge applies when the "
+            "failure is caused by an error at the lender or its bank; a charge applied in that case is "
+            "reversed on request made within 180 days of the failed debit."
+        ),
+        "params": {
+            "charge": 590,
+            "customer_reasons": ["insufficient_funds", "mandate_cancelled", "account_closed"],
+            "reversal_window_days": 180,
+        },
+        "effective_from": "2024-04-01",
+        "version": "1",
+    },
+    "FC-1": {
+        "title": "Foreclosure",
+        "text": (
+            "A loan can be foreclosed after a lock-in of 12 months from first disbursement. Individual "
+            "borrowers on floating-rate loans pay no foreclosure charge; other loans pay 4% of the principal "
+            "outstanding. The foreclosure amount is the principal outstanding, plus interest accrued since "
+            "the last EMI, plus any unpaid charges."
+        ),
+        "params": {"lock_in_months": 12, "charge_pct_individual_floating": 0.0, "charge_pct_other": 4.0},
+        "effective_from": "2024-04-01",
+        "version": "1",
+    },
 }
 
 

@@ -45,7 +45,12 @@ class FaultInjector:
             self.set(system, FaultProfile.NORMAL)
 
     async def before(self, system: str, base_latency_s: float) -> None:
-        """Call at the start of every mock handler: applies latency and injected failures."""
+        """Call at the start of every read handler: applies injected failures, then latency."""
+        self.check(system)
+        await self.delay(system, base_latency_s)
+
+    def check(self, system: str) -> None:
+        """Raise the injected failure, if any. Write handlers call this before changing state."""
         profile = self._profiles.get(system, FaultProfile.NORMAL)
         if profile is FaultProfile.DOWN:
             raise HTTPException(503, f"{system} unavailable (injected fault)")
@@ -53,8 +58,12 @@ class FaultInjector:
             rng = self._rngs.setdefault(system, random.Random(f"{self._seed}:{system}"))
             if rng.random() < self._flaky_rate:
                 raise HTTPException(503, f"{system} failed (injected flaky fault)")
+
+    async def delay(self, system: str, base_latency_s: float) -> None:
+        """Simulated latency. Write handlers call this after committing, so a slow reply can
+        time out the caller after the change was made: the case reconciliation exists for."""
         delay = base_latency_s * self.latency_scale
-        if profile is FaultProfile.SLOW:
+        if self._profiles.get(system) is FaultProfile.SLOW:
             delay *= self._slow_factor
         if delay > 0:
             await asyncio.sleep(delay)

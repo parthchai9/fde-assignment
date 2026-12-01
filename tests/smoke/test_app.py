@@ -54,10 +54,51 @@ def test_dev_panel_injects_a_fault_and_the_answer_degrades(settings):
             events = receive_turn(ws)
 
         state = client.get("/api/dev/state").json()
-        assert state["faults"] == {"loans": "normal", "policy": "down"}
+        assert state["faults"] == {
+            "crm": "normal",
+            "loans": "normal",
+            "payments": "normal",
+            "policy": "down",
+            "serviceops": "normal",
+        }
         assert any(c["system"] == "policy" and c["outcome"] == "http_503" for c in state["calls"])
         assert client.post("/api/dev/faults/reset").json()["faults"]["policy"] == "normal"
         assert client.put("/api/dev/faults/nope", json={"profile": "down"}).status_code == 404
 
     sim = next(e for e in events if e["type"] == "tool_finished")
     assert sim["status"] == "degraded" and sim["notes"]
+
+
+def test_actions_over_websocket_with_buttons_and_one_time_code(settings):
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/login", json={"customer_id": "C001"})
+        with client.websocket_connect("/ws/chat") as ws:
+            # J2: failed payments, then a dispute approved with the Confirm button.
+            ws.send_json({"text": "Did any of my payments fail? Please dispute the charge."})
+            events = receive_turn(ws)
+            card = next(e for e in events if e["type"] == "tool_finished" and e.get("proposal"))
+            assert card["card"]["kind"] == "confirm"
+            ws.send_json({"type": "action", "proposal_id": card["proposal"]["id"], "decision": "confirm"})
+            events = receive_turn(ws)
+            assert events[0]["channel"] == "ui" and events[0]["user_text"] == "Confirm"
+            assert [e["stage"] for e in events if e["type"] == "action_update"] == ["submitting", "done"]
+
+            # J3: a part-prepayment, confirmed, then the code from the stub SMS in the dev panel.
+            ws.send_json({"text": "Go ahead with a prepayment of 50,000"})
+            proposal = next(e["proposal"] for e in receive_turn(ws) if e.get("proposal"))
+            ws.send_json({"type": "action", "proposal_id": proposal["id"], "decision": "confirm"})
+            receive_turn(ws)
+            sms = client.get("/api/dev/state").json()["stub_sms"]
+            assert sms["to"] == "4821" and len(sms["code"]) == 6
+            ws.send_json({"type": "action", "proposal_id": proposal["id"], "decision": "otp", "otp": sms["code"]})
+            events = receive_turn(ws)
+            assert "".join(e["text"] for e in events if e["type"] == "text").startswith("Done. Part-prepayment request")
+
+            ws.send_json({"type": "action", "proposal_id": "x", "decision": "launch"})
+            assert ws.receive_json() == {"type": "error", "message": "Invalid action message."}
+
+        audit = client.get("/api/dev/state").json()["audit"]
+        assert [(a["action"], a["outcome"], a["confirmed_via"]) for a in audit] == [
+            ("part_prepayment", "done", "button"),
+            ("payment_dispute", "done", "button"),
+        ]

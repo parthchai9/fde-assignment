@@ -13,8 +13,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from servicing.gateway.adapters.crm import CrmAdapter
 from servicing.gateway.adapters.loans import LoansAdapter
+from servicing.gateway.adapters.payments import PaymentsAdapter
 from servicing.gateway.adapters.policy import PolicyAdapter
+from servicing.gateway.adapters.serviceops import ServiceOpsAdapter
 from servicing.gateway.core import CallContext
 
 
@@ -28,7 +31,7 @@ class Source(BaseModel):
 class Card(BaseModel):
     """Generic UI card; packs map tool output to one of these kinds (ADR-0007)."""
 
-    kind: Literal["kv", "table"]
+    kind: Literal["kv", "table", "confirm"]
     title: str
     columns: list[str] = []
     rows: list[list[str]]
@@ -40,6 +43,23 @@ class ToolStatus(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
+class Proposal(BaseModel):
+    """An action awaiting the customer's approval (ADR-0008).
+
+    Built by tool code from typed fields, never by the model, so the confirmation the customer
+    sees and hears is exactly what runs. Only the runtime's action flow can execute it.
+    """
+
+    action: str  # an ActionSpec name
+    loan_id: str
+    params: dict[str, Any]  # sent to Service Operations as they are
+    title: str
+    rows: list[list[str]]
+    prompt: str  # the question put to the customer, on screen and spoken
+    requires_otp: bool
+    otp_to: str | None = None  # last digits of the registered mobile
+
+
 class ToolResult(BaseModel):
     status: ToolStatus
     data: dict[str, Any] = {}
@@ -47,6 +67,7 @@ class ToolResult(BaseModel):
     card: Card | None = None
     error: str | None = None
     notes: list[str] = []  # what couldn't be checked, for partial answers
+    proposal: Proposal | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +77,9 @@ class ToolDeps:
     ctx: CallContext  # customer identity and the turn's deadline
     loans: LoansAdapter
     policy: PolicyAdapter
+    crm: CrmAdapter
+    payments: PaymentsAdapter
+    serviceops: ServiceOpsAdapter
 
 
 ToolFn = Callable[[Any, ToolDeps], Awaitable[ToolResult]]

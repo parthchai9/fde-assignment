@@ -107,3 +107,23 @@ class EngineLLMService(LLMService):
         finally:
             await self.stop_processing_metrics()
             await self.push_frame(LLMFullResponseEndFrame())
+
+
+class SpokenUiTurns:
+    """Picks out the reply to each "ui" turn (a button or code entered in the app) from a session's
+    events, so a live voice call can speak it. Typed and spoken turns already reach TTS another way."""
+
+    def __init__(self) -> None:
+        self._parts: list[str] | None = None
+
+    def feed(self, event: dict) -> str | None:
+        """Returns the text to speak when a ui turn ends, otherwise None."""
+        kind = event.get("type")
+        if kind == "turn_start":
+            self._parts = [] if event.get("channel") == "ui" else None
+        elif kind == "text" and self._parts is not None:
+            self._parts.append(event["text"])
+        elif kind == "turn_end" and self._parts is not None:
+            text, self._parts = "".join(self._parts).strip(), None
+            return text or None
+        return None

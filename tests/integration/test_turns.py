@@ -4,19 +4,12 @@ import asyncio
 
 import pytest
 
-from servicing.runtime.engine import INTERRUPTED, Engine, ToolStarted
+from servicing.runtime.engine import INTERRUPTED, ToolStarted
 from servicing.runtime.messages import AssistantMsg, ToolResultMsg, UserMsg
-from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import InMemorySessionStore
-from servicing.runtime.turns import SessionEvents, SessionExpired, TurnRunner
-from servicing.tools.base import ToolRegistry, ToolStatus
-from servicing.tools.loans import LOAN_TOOLS
-from tests.conftest import Backends, make_backends
-
-
-def make_runner(backends: Backends | None, store: InMemorySessionStore, events: SessionEvents) -> TurnRunner:
-    engine = Engine(ScriptedLLM(ttft_s=0), ToolRegistry(LOAN_TOOLS))
-    return TurnRunner(store, engine, backends.deps_for() if backends else None, events)
+from servicing.runtime.turns import SessionEvents, SessionExpired
+from servicing.tools.base import ToolStatus
+from tests.conftest import make_backends, make_runner
 
 
 def drain(queue: asyncio.Queue) -> list[dict]:

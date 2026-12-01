@@ -4,7 +4,9 @@ Synthesizes the voice script with Deepgram TTS, plays it into a running app over
 fake microphone, and prints what the app heard, said and measured. The second utterance is
 timed to land while the bot is answering, to exercise barge-in.
 
-Usage: make voice-check   (app must be running: make run)
+Usage: make voice-check                (app must be running: make run)
+       uv run --env-file .env python bench/voice_check.py http://127.0.0.1:8000 actions
+The "actions" script raises a dispute and confirms it by saying "Yes."
 """
 
 import asyncio
@@ -22,12 +24,20 @@ from av import AudioFrame
 
 RATE = 16000
 FRAME = 320  # 20 ms
-# (utterance, silence after it in seconds). The 3.5 s gap lands the 2nd utterance on the bot's answer.
-SCRIPT = [
-    ("My EMI went up this month. Why is that?", 3.5),
-    ("Actually, when is my next EMI due?", 10),
-    ("What if I prepay fifty thousand rupees?", 12),
-]
+# (utterance, silence after it in seconds). In "j1" the 3.5 s gap lands the 2nd utterance on the
+# bot's answer (barge-in). In "actions" the gaps let each answer finish before the next utterance.
+SCRIPTS = {
+    "j1": [
+        ("My EMI went up this month. Why is that?", 3.5),
+        ("Actually, when is my next EMI due?", 10),
+        ("What if I prepay fifty thousand rupees?", 12),
+    ],
+    "actions": [
+        ("Did any of my EMI payments fail in the last six months?", 40),
+        ("Please dispute that charge.", 16),
+        ("Yes.", 14),
+    ],
+}
 
 
 def synth(text: str) -> np.ndarray:
@@ -73,10 +83,10 @@ class ScriptTrack(MediaStreamTrack):
         return frame
 
 
-async def main(base: str):
+async def main(base: str, script: str):
     silence = lambda s: np.zeros(int(RATE * s), dtype=np.int16)  # noqa: E731
     parts = [silence(5)]  # let the greeting play
-    for q, gap in SCRIPT:
+    for q, gap in SCRIPTS[script]:
         parts += [synth(q), silence(gap)]
     pcm = np.concatenate(parts)
 
@@ -138,4 +148,6 @@ async def main(base: str):
             await pc.close()
 
 
-asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"))
+asyncio.run(
+    main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000", sys.argv[2] if len(sys.argv) > 2 else "j1")
+)
