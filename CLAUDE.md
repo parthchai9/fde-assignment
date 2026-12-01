@@ -41,8 +41,8 @@ If the assignment is not voice, keep the structure and drop the voice specifics.
 - Tests: fast unit tests for pipeline core and fallback logic using fakes, plus one end-to-end smoke test.
 - Explicit error handling with context in logs; comments explain why; no dead code.
 
-## Commands (fill in once stack is chosen)
-make setup | make run | make test | make bench
+## Commands
+make setup | make run | make dev | make test | make smoke | make lint (bench, bench-real, load: later phases)
 
 ## Slash commands
 /kickoff | /decide <topic> | /curveball <requirement> | /measure | /writeup

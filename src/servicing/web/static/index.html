@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loan Servicing Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Loan Servicing Assistant</div>
+    <div class="topbar-right">
+      <span id="mode" class="badge" hidden></span>
+      <span id="who" class="who" hidden></span>
+      <button id="logout" class="link" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="login" class="panel login">
+      <h1>Sign in</h1>
+      <p class="muted">Demo login with synthetic customers. No real data.</p>
+      <div id="customers" class="customers"></div>
+    </section>
+
+    <section id="chat" class="chat" hidden>
+      <div id="log" class="log" aria-live="polite"></div>
+      <div id="suggestions" class="suggestions"></div>
+      <form id="composer" class="composer">
+        <input id="input" autocomplete="off" placeholder="Ask about your loan…" aria-label="Message">
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
