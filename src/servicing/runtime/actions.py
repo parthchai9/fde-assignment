@@ -19,10 +19,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from opentelemetry import trace
+
 from servicing.gateway.adapters.serviceops import ServiceRequest, Submission
 from servicing.runtime.audit import AuditLog, AuditRecord, Outcome
 from servicing.runtime.messages import AssistantMsg, UserMsg
 from servicing.runtime.session import PendingAction, Session
+from servicing.telemetry import tracer
 from servicing.tools.base import Proposal, ToolDeps
 
 log = logging.getLogger("servicing.actions")
@@ -202,7 +205,11 @@ class ActionFlow:
         spec = self._specs[pending.proposal.action]
         session.pending_action = None  # cleared before sending: a second confirmation finds nothing to run
         emit({"type": "action_update", "proposal_id": pending.id, "stage": "submitting"})
-        task = asyncio.ensure_future(spec.submit(pending.proposal, deps, pending.idempotency_key))
+        span = tracer.start_span("action", attributes={"action.name": spec.name, "action.otp": otp})
+        with trace.use_span(span, end_on_exit=False):
+            # The send becomes its own task (so barge-in can't cancel it); it copies the
+            # current context here, so its backend calls nest under this span.
+            task = asyncio.ensure_future(spec.submit(pending.proposal, deps, pending.idempotency_key))
         interrupted = False
         while True:
             try:
@@ -217,6 +224,14 @@ class ActionFlow:
                 submission = Submission(status="unknown", reason="internal error")
                 break
 
+        span.set_attributes(
+            {
+                "action.outcome": submission.status,
+                "action.reconciled": submission.reconciled,
+                "action.barge_in": interrupted,
+            }
+        )
+        span.end()
         request = submission.request
         if submission.status == "done" and request is not None:
             text = spec.done_text(pending.proposal, request)

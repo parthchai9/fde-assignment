@@ -12,7 +12,7 @@ from fastapi import FastAPI, Header, HTTPException
 
 from servicing.finance import emi
 from servicing.mocks.calendar import BUSINESS_DATE
-from servicing.mocks.faults import FaultInjector
+from servicing.mocks.faults import NO_TELEMETRY, FaultInjector
 
 SYSTEM = "loans"
 
@@ -77,7 +77,7 @@ def _loan_view(loan_id: str, loan: dict) -> dict:
 
 
 def create_app(faults: FaultInjector) -> FastAPI:
-    app = FastAPI(title="Mock Loan Management (synthetic)")
+    app = FastAPI(title="Mock Loan Management (synthetic)", telemetry=NO_TELEMETRY)
     faults.register(SYSTEM)
 
     def owned(loan_id: str, customer_id: str) -> dict:

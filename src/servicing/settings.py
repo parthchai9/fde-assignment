@@ -42,6 +42,20 @@ class Settings(BaseSettings):
     # Workflow packs (ADR-0007): one folder per pack, validated at startup.
     packs_dir: Path = Path(__file__).resolve().parents[2] / "packs"
 
+    # Tracing (ADR-0010): finished spans are also appended here as JSONL, if set.
+    trace_file: Path | None = None
+
+    # The model (ADR-0002, amended): "auto" uses Gemini when GEMINI_API_KEY is set, else scripted.
+    llm: Literal["auto", "scripted", "gemini"] = "auto"
+    gemini_api_key: SecretStr | None = Field(None, validation_alias="GEMINI_API_KEY")
+    # Free-tier availability varies by model and hour; this one answered fastest when chosen.
+    gemini_model: str = "gemini-3.5-flash-lite"
+    # Thinking delays the first word: minimal | low | medium | high, or empty for the model's default.
+    gemini_thinking_level: str | None = "minimal"
+
+    # A model that sends nothing for this long (first token or any gap) ends the turn politely.
+    llm_stall_timeout_s: float = 12.0
+
     max_tool_rounds: int = 4
     # Simulated time-to-first-token of the scripted LLM (labelled mocked in any measurement).
     scripted_ttft_s: float = 0.35

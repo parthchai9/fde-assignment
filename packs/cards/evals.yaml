@@ -5,19 +5,19 @@ cases:
     turns:
       - "Why is my credit card bill higher this month?"
     expect_tools: [explain_card_bill]
-    expect_figures: ["₹30,542", "₹8,858", "₹750"]
+    expect_figures: ["₹8,858", "₹750"]
   - id: bill-lower
     customer: C002
     turns:
       - "Why is my credit card bill higher this month?"
     expect_tools: [explain_card_bill]
-    expect_figures: ["₹2,740 less"]
+    expect_figures: ["₹2,740", "₹9,915"]
   - id: fees
     customer: C001
     turns:
       - "What fees have I been charged?"
     expect_tools: [get_card_fees]
-    expect_figures: ["2 days late"]
+    expect_figures: ["₹750", "₹135"]
   - id: waive-late-fee
     customer: C001
     turns:

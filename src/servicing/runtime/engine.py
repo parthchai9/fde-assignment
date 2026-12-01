@@ -17,14 +17,16 @@ import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Literal
 
+from opentelemetry.trace import StatusCode
 from pydantic import BaseModel, ValidationError
 
 from servicing.gateway.core import BackendError
 from servicing.packs.model import Pack
 from servicing.runtime.grounding import Grounding, SentenceBuffer
-from servicing.runtime.llm import LLM, TextDelta
+from servicing.runtime.llm import LLM, LLMEvent, TextDelta
 from servicing.runtime.messages import AssistantMsg, ToolCall, ToolResultMsg, UserMsg
 from servicing.runtime.session import Session
+from servicing.telemetry import tracer
 from servicing.tools.base import Card, Proposal, Source, ToolDeps, ToolResult, ToolStatus
 
 if TYPE_CHECKING:
@@ -34,9 +36,12 @@ log = logging.getLogger("servicing.engine")
 
 SYSTEM_PROMPT = """You are a servicing assistant for a lending company, talking to an authenticated \
 customer about their own accounts. Use tools for every figure: never calculate or estimate numbers \
-yourself, and only state numbers that tools returned, written as digits. If a tool is unavailable, say \
-what you couldn't check. Keep answers short and plain. To take an action, call its propose_ tool: the \
-customer then confirms it, so never say an action is done unless the conversation shows it was."""
+yourself, and only state numbers that tools returned, written as digits. Write rupee amounts rounded \
+to the rupee with Indian grouping, like ₹25,575 or ₹24,85,000, and dates like 5 December 2026. If a \
+tool is unavailable, say what you couldn't check. Keep answers short and plain: a few sentences of \
+plain text, no markdown, lists or headings, because replies are also spoken. To take an action, \
+call its propose_ tool: the customer then confirms it, so never say an action is done unless the \
+conversation shows it was."""
 
 
 class TextOut(BaseModel):
@@ -83,14 +88,25 @@ class ToolFinished(BaseModel):
 EngineEvent = TextOut | ToolStarted | ToolFinished | GroundingViolation
 
 GIVE_UP = "Sorry, I couldn't complete that. Could you rephrase the question?"
+# Said when the model itself fails (rate limit, outage): tools and data are fine, the model isn't.
+MODEL_DOWN = "Sorry, I can't answer right now. Please try again in a moment."
 # Said when every sentence of a reply was dropped by the grounding check.
 UNGROUNDED = "Sorry, I couldn't state that reliably. The figures from your account are on the cards above."
 INTERRUPTED = " [interrupted by the customer]"
 
 
 class Engine:
-    def __init__(self, llm: LLM, pack: Pack, *, actions: ActionFlow | None = None, max_rounds: int = 4):
+    def __init__(
+        self,
+        llm: LLM,
+        pack: Pack,
+        *,
+        actions: ActionFlow | None = None,
+        max_rounds: int = 4,
+        stall_timeout_s: float = 12.0,
+    ):
         self._llm = llm
+        self._stall_timeout_s = stall_timeout_s
         self.pack = pack
         self._registry = pack.registry
         self._system = f"{SYSTEM_PROMPT}\n\n{pack.config.instructions}"
@@ -104,32 +120,73 @@ class Engine:
         dropped = False  # a sentence failed the grounding check this turn
         said = False
 
-        for _ in range(self._max_rounds):
+        for round_no in range(1, self._max_rounds + 1):
             text: list[str] = []  # what reached the customer: grounded sentences only
             calls: list[ToolCall] = []
+            # Not made current: it spans yields to the caller. Tools are the turn's children.
+            span = tracer.start_span("llm", attributes={"llm.model": self._llm.label, "llm.round": round_no})
+            start = time.perf_counter()
+            first: float | None = None
+            check_s, checked, dropped_here = 0.0, 0, 0
             grounding = Grounding.from_history(session.history)
             sentences = SentenceBuffer()
 
             try:
-                async for ev in self._llm.stream(self._system, session.history, tools):
+                async for ev in _stall_guard(
+                    self._llm.stream(self._system, session.history, tools), self._stall_timeout_s
+                ):
+                    if first is None:
+                        first = time.perf_counter()
+                        span.set_attribute("llm.ttft_ms", round((first - start) * 1000, 1))
                     if isinstance(ev, TextDelta):
                         pieces = sentences.feed(ev.text)
                     else:
                         calls, pieces = ev.calls, []
-                    for out in self._check_all(pieces, grounding, session):
+                    t0 = time.perf_counter()
+                    outs = self._check_all(pieces, grounding, session)
+                    check_s += time.perf_counter() - t0
+                    for out in outs:
+                        checked += 1
                         if isinstance(out, TextOut):
                             text.append(out.text)
-                        dropped = dropped or isinstance(out, GroundingViolation)
+                        else:
+                            dropped, dropped_here = True, dropped_here + 1
                         yield out
-                for out in self._check_all([sentences.flush()], grounding, session):
+                t0 = time.perf_counter()
+                outs = self._check_all([sentences.flush()], grounding, session)
+                check_s += time.perf_counter() - t0
+                for out in outs:
+                    checked += 1
                     if isinstance(out, TextOut):
                         text.append(out.text)
-                    dropped = dropped or isinstance(out, GroundingViolation)
+                    else:
+                        dropped, dropped_here = True, dropped_here + 1
                     yield out
             except asyncio.CancelledError:
                 # Barge-in while speaking: keep what was said, marked, so the next turn has context.
                 session.history.append(AssistantMsg(text="".join(text) + INTERRUPTED))
+                span.set_attribute("llm.cancelled", True)
                 raise
+            except Exception as exc:
+                # The model failed (rate limit, outage, bad response). Say so plainly; the turn ends
+                # without tool calls, so the history stays valid for the next turn.
+                log.warning("llm %s failed in session %s: %s", self._llm.label, session.id, exc)
+                span.set_attribute("llm.error", type(exc).__name__)
+                span.set_status(StatusCode.ERROR, str(exc)[:200])
+                said_text = "".join(text)
+                session.history.append(AssistantMsg(text=said_text + (" " if said_text else "") + MODEL_DOWN))
+                yield TextOut(text=(" " if said_text else "") + MODEL_DOWN)
+                return
+            finally:
+                span.set_attributes(
+                    {
+                        "llm.tool_calls": len(calls),
+                        "grounding.sentences": checked,
+                        "grounding.dropped": dropped_here,
+                        "grounding.check_ms": round(check_s * 1000, 3),
+                    }
+                )
+                span.end()
             said = said or bool("".join(text).strip())
             session.history.append(AssistantMsg(text="".join(text), tool_calls=calls))
             if not calls:
@@ -213,9 +270,12 @@ class Engine:
             raise RuntimeError(f"action {proposal.action!r} must follow pack {self.pack.id!r}'s one-time-code setting")
 
     async def _run_tool(self, call: ToolCall, deps: ToolDeps) -> tuple[ToolResult, float]:
-        start = time.perf_counter()
-        result = await self._execute(call, deps)
-        return result, (time.perf_counter() - start) * 1000
+        with tracer.start_as_current_span("tool", attributes={"tool.name": call.name}) as span:
+            start = time.perf_counter()
+            result = await self._execute(call, deps)
+            span.set_attribute("tool.status", str(result.status))
+            span.set_attribute("tool.partial", bool(result.notes))
+            return result, (time.perf_counter() - start) * 1000
 
     async def _execute(self, call: ToolCall, deps: ToolDeps) -> ToolResult:
         spec = self._registry.get(call.name)
@@ -233,3 +293,22 @@ class Engine:
         except Exception:
             log.exception("tool %s raised", call.name)
             return ToolResult(status=ToolStatus.UNAVAILABLE, error="internal error")
+
+
+class ModelStalled(Exception):
+    """The model sent nothing for too long: treated like any other model failure."""
+
+
+async def _stall_guard(stream: AsyncIterator[LLMEvent], timeout_s: float) -> AsyncIterator[LLMEvent]:
+    """Bound the wait for each event from the model (the first token, and every gap after it),
+    so a hung provider ends the turn with a reply instead of silence. Each wait is bounded
+    separately, never across a yield, so the consumer's own time doesn't count."""
+    it = aiter(stream)
+    while True:
+        try:
+            ev = await asyncio.wait_for(anext(it), timeout_s)
+        except StopAsyncIteration:
+            return
+        except TimeoutError:
+            raise ModelStalled(f"no response from the model for {timeout_s:.0f}s") from None
+        yield ev

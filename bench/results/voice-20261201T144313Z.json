@@ -1,0 +1,175 @@
+{
+  "kind": "voice",
+  "date": "2026-12-01T14:43:13+00:00",
+  "git_commit": "16bb297",
+  "git_dirty": true,
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "Apple M4",
+    "cpus": 10,
+    "python": "3.12.16"
+  },
+  "labels": {
+    "stt_tts": "real: Deepgram STT (nova) and TTS (aura-2), over the internet",
+    "llm": "gemini:gemini-3.5-flash-lite (real model, hosted)",
+    "client": "headless WebRTC client on the same machine; synthesized speech as the microphone",
+    "timing": "client side: utterance audio boundaries vs audible bot audio frames (20 ms)"
+  },
+  "script": "j1",
+  "runs": 3,
+  "reply_latency_ms": {
+    "n": 9,
+    "p50": 3265,
+    "p95": 4046,
+    "p99": 4046,
+    "max": 4046
+  },
+  "barge_in_stop_ms": {
+    "n": 5,
+    "p50": 1123,
+    "p95": 1943,
+    "p99": 1943,
+    "max": 1943
+  },
+  "runs_detail": [
+    {
+      "utterances": [
+        {
+          "utterance": "My EMI went up this month. Why is that?",
+          "reply_latency_ms": 2643,
+          "barge_in_stop_ms": null
+        },
+        {
+          "utterance": "Actually, when is my next EMI due?",
+          "reply_latency_ms": 3265,
+          "barge_in_stop_ms": 1943
+        },
+        {
+          "utterance": "What if I prepay fifty thousand rupees?",
+          "reply_latency_ms": 3563,
+          "barge_in_stop_ms": 1123
+        }
+      ],
+      "pipecat_breakdowns": [
+        [
+          "0.333s  pipeline             [pipecat]",
+          "0.333s  TOTAL (from client connected)"
+        ],
+        [
+          "0.093s  turn detection       [config: user turn strategies]",
+          "9.457s  pipeline             [pipecat]",
+          "9.550s  TOTAL (from client connected)"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.288s  transcription        [DeepgramSTTService#0]",
+          "0.007s  turn detection       [config: user turn strategies]",
+          "0.349s  speech synthesis     [DeepgramTTSService#0]",
+          "1.786s  pipeline             [pipecat]",
+          "2.631s  TOTAL"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.262s  transcription        [DeepgramSTTService#0]",
+          "0.008s  turn detection       [config: user turn strategies]",
+          "0.096s  sentence aggregation [config: text_aggregation_mode]",
+          "0.345s  speech synthesis     [DeepgramTTSService#0]",
+          "2.086s  pipeline             [pipecat]",
+          "2.996s  TOTAL"
+        ]
+      ]
+    },
+    {
+      "utterances": [
+        {
+          "utterance": "My EMI went up this month. Why is that?",
+          "reply_latency_ms": 2206,
+          "barge_in_stop_ms": null
+        },
+        {
+          "utterance": "Actually, when is my next EMI due?",
+          "reply_latency_ms": 3244,
+          "barge_in_stop_ms": 305
+        },
+        {
+          "utterance": "What if I prepay fifty thousand rupees?",
+          "reply_latency_ms": 3543,
+          "barge_in_stop_ms": 1184
+        }
+      ],
+      "pipecat_breakdowns": [
+        [
+          "0.336s  pipeline             [pipecat]",
+          "0.336s  TOTAL (from client connected)"
+        ],
+        [
+          "0.051s  turn detection       [config: user turn strategies]",
+          "9.176s  pipeline             [pipecat]",
+          "9.226s  TOTAL (from client connected)"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.215s  transcription        [DeepgramSTTService#1]",
+          "0.010s  turn detection       [config: user turn strategies]",
+          "0.322s  speech synthesis     [DeepgramTTSService#1]",
+          "2.075s  pipeline             [pipecat]",
+          "2.822s  TOTAL"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.235s  transcription        [DeepgramSTTService#1]",
+          "0.010s  turn detection       [config: user turn strategies]",
+          "0.346s  speech synthesis     [DeepgramTTSService#1]",
+          "2.227s  pipeline             [pipecat]",
+          "3.018s  TOTAL"
+        ]
+      ]
+    },
+    {
+      "utterances": [
+        {
+          "utterance": "My EMI went up this month. Why is that?",
+          "reply_latency_ms": 924,
+          "barge_in_stop_ms": null
+        },
+        {
+          "utterance": "Actually, when is my next EMI due?",
+          "reply_latency_ms": 3365,
+          "barge_in_stop_ms": null
+        },
+        {
+          "utterance": "What if I prepay fifty thousand rupees?",
+          "reply_latency_ms": 4046,
+          "barge_in_stop_ms": 525
+        }
+      ],
+      "pipecat_breakdowns": [
+        [
+          "0.317s  pipeline             [pipecat]",
+          "0.317s  TOTAL (from client connected)"
+        ],
+        [
+          "0.085s  turn detection       [config: user turn strategies]",
+          "7.997s  pipeline             [pipecat]",
+          "8.082s  TOTAL (from client connected)"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.228s  transcription        [DeepgramSTTService#2]",
+          "0.009s  turn detection       [config: user turn strategies]",
+          "0.293s  speech synthesis     [DeepgramTTSService#2]",
+          "1.999s  pipeline             [pipecat]",
+          "2.729s  TOTAL"
+        ],
+        [
+          "0.200s  endpointing wait     [config: VAD stop_secs]",
+          "0.507s  transcription        [DeepgramSTTService#2]",
+          "0.015s  turn detection       [config: user turn strategies]",
+          "0.304s  speech synthesis     [DeepgramTTSService#2]",
+          "2.436s  pipeline             [pipecat]",
+          "3.462s  TOTAL"
+        ]
+      ]
+    }
+  ]
+}

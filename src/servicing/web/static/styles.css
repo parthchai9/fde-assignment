@@ -187,6 +187,19 @@ main { gap: 16px; }
 .pill.open { background: var(--error); color: #fff; border-color: var(--error); }
 .pill.half_open { background: var(--warn-bg); color: var(--warn-text); }
 .bad { color: var(--error); }
+/* Turn timeline (dev panel): one row per span, bars placed on the turn's time axis. */
+.timeline { margin-bottom: 12px; }
+.tl-row { display: grid; grid-template-columns: 150px 1fr 58px; gap: 6px; align-items: center; font-size: 11px; padding: 1px 0; }
+.tl-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tl-track { position: relative; height: 10px; background: var(--bg); border-radius: 3px; }
+.tl-bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
+.tl-turn .tl-bar { background: var(--accent); }
+.tl-llm .tl-bar { background: #8a63d2; }
+.tl-tool .tl-bar { background: var(--speak); }
+.tl-backend .tl-bar { background: var(--warn-text); }
+.tl-action .tl-bar { background: var(--error); }
+.tl-ms { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.small-link { font-size: 12px; }
 .small-btn { font-size: 12px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 
 @media (max-width: 900px) {

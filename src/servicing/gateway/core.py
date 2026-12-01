@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
@@ -21,8 +22,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+from opentelemetry import trace
 
 from servicing.gateway.breaker import CircuitBreaker
+from servicing.telemetry import tracer
 
 log = logging.getLogger("servicing.gateway")
 
@@ -157,12 +160,14 @@ class Gateway:
         """Check the breaker and the turn's deadline; return this attempt's timeout."""
         breaker = self._breakers[system]
         if not breaker.allow():
-            self._record(system, path, attempt, "circuit_open", 0.0)
+            self._record(None, system, path, attempt, "circuit_open", 0.0)
+            self._refused_span(system, path, attempt, "circuit_open")
             raise CircuitOpen(system, "circuit open after repeated failures")
         remaining = ctx.deadline - self._clock()
         if remaining < MIN_CALL_BUDGET_S:
             breaker.abandon()
-            self._record(system, path, attempt, "deadline", 0.0)
+            self._record(None, system, path, attempt, "deadline", 0.0)
+            self._refused_span(system, path, attempt, "deadline")
             raise DeadlineExceeded(system, "turn time budget used up")
         return min(self._call_timeout_s, remaining)
 
@@ -189,6 +194,25 @@ class Gateway:
         send: Callable[[httpx.AsyncClient], Awaitable[httpx.Response]],
         *,
         write: bool = False,
+    ) -> dict:
+        with tracer.start_as_current_span(
+            "backend", attributes={"backend.system": system, "backend.op": _op(path), "backend.attempt": attempt}
+        ) as span:
+            try:
+                return await self._attempt_inner(system, path, timeout_s, attempt, send, write=write, span=span)
+            finally:
+                span.set_attribute("backend.breaker", str(self._breakers[system].state))
+
+    async def _attempt_inner(
+        self,
+        system: str,
+        path: str,
+        timeout_s: float,
+        attempt: int,
+        send: Callable[[httpx.AsyncClient], Awaitable[httpx.Response]],
+        *,
+        write: bool,
+        span: trace.Span,
     ) -> dict:
         breaker = self._breakers[system]
         start = time.perf_counter()
@@ -219,22 +243,37 @@ class Gateway:
             raise
         finally:
             if outcome != "ok":
-                self._record(system, path, attempt, outcome, (time.perf_counter() - start) * 1000)
+                self._record(span, system, path, attempt, outcome, (time.perf_counter() - start) * 1000)
 
         ms = (time.perf_counter() - start) * 1000
         if resp.status_code >= 500:
             breaker.record_failure()
-            self._record(system, path, attempt, f"http_{resp.status_code}", ms)
+            self._record(span, system, path, attempt, f"http_{resp.status_code}", ms)
             raise BackendError(system, f"HTTP {resp.status_code}")
         breaker.record_success()  # the system answered; a 4xx is about the request, not its health
-        self._record(system, path, attempt, "ok" if resp.status_code < 400 else f"http_{resp.status_code}", ms)
+        self._record(span, system, path, attempt, "ok" if resp.status_code < 400 else f"http_{resp.status_code}", ms)
         if resp.status_code == 404:
             raise NotFound(system, f"not found: {path}")
         if resp.status_code >= 400:
             raise Rejected(system, f"HTTP {resp.status_code}: {_detail(resp)}")
         return resp.json()
 
-    def _record(self, system: str, path: str, attempt: int, outcome: str, ms: float) -> None:
+    @staticmethod
+    def _refused_span(system: str, path: str, attempt: int, outcome: str) -> None:
+        """A call refused before it was sent (breaker open, no time left): a zero-length span."""
+        tracer.start_span(
+            "backend",
+            attributes={
+                "backend.system": system,
+                "backend.op": _op(path),
+                "backend.attempt": attempt,
+                "backend.outcome": outcome,
+            },
+        ).end()
+
+    def _record(self, span: trace.Span | None, system: str, path: str, attempt: int, outcome: str, ms: float) -> None:
+        if span is not None:
+            span.set_attribute("backend.outcome", outcome)
         record = CallRecord(
             at=datetime.now(UTC).isoformat(timespec="milliseconds"),
             system=system,
@@ -246,6 +285,19 @@ class Gateway:
         )
         self.recent_calls.append(record)
         log.info("backend_call %s", " ".join(f"{k}={v}" for k, v in asdict(record).items() if k != "at"))
+
+
+def _op(path: str) -> str:
+    """The operation, without IDs or query strings, so spans group by kind of call:
+    "/loans/HL-20931/rate-history" -> "/loans/{id}/rate-history"."""
+    method, _, rest = path.rpartition(" ")
+
+    def segment(part: str) -> str:
+        # Route words are short lowercase words; IDs and keys (even an all-letter hex key) are not.
+        return part if len(part) <= 20 and re.fullmatch(r"[a-z]*(-[a-z]+)*", part) else "{id}"
+
+    route = "/".join(segment(part) for part in rest.split("?")[0].split("/"))
+    return f"{method} {route}" if method else route
 
 
 def _detail(resp: httpx.Response) -> str:

@@ -22,8 +22,10 @@ from servicing.packs.model import Pack
 from servicing.runtime.actions import ActionFlow
 from servicing.runtime.engine import Engine
 from servicing.runtime.llm import LLM
+from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import SessionStore
 from servicing.runtime.turns import Channel, SessionEvents, TurnRunner
+from servicing.settings import Settings
 from servicing.tools.base import PackPolicy, ToolDeps
 
 ADAPTERS = {
@@ -56,11 +58,31 @@ def turn_runner(
     actions: ActionFlow,
     *,
     max_rounds: int = 4,
+    llm_stall_timeout_s: float = 12.0,
     budgets_s: dict[Channel, float] | None = None,
 ) -> TurnRunner:
-    engines = {pack_id: Engine(llm, pack, actions=actions, max_rounds=max_rounds) for pack_id, pack in packs.items()}
+    engines = {
+        pack_id: Engine(llm, pack, actions=actions, max_rounds=max_rounds, stall_timeout_s=llm_stall_timeout_s)
+        for pack_id, pack in packs.items()
+    }
 
     def deps_for(ctx: CallContext, pack_policy: PackPolicy) -> ToolDeps:
         return ToolDeps(ctx=ctx, pack=pack_policy, **backend)
 
     return TurnRunner(store, engines, deps_for, events, actions, budgets_s)
+
+
+def make_llm(settings: Settings) -> LLM:
+    """Gemini when asked for, or by default when its key is set; otherwise the scripted stand-in."""
+    use_gemini = settings.llm == "gemini" or (settings.llm == "auto" and settings.gemini_api_key is not None)
+    if not use_gemini:
+        return ScriptedLLM(ttft_s=settings.scripted_ttft_s)
+    if settings.gemini_api_key is None:
+        raise RuntimeError("SERVICING_LLM=gemini needs GEMINI_API_KEY in .env")
+    from servicing.runtime.gemini_llm import GeminiLLM  # imported only when used
+
+    return GeminiLLM(
+        settings.gemini_api_key.get_secret_value(),
+        settings.gemini_model,
+        thinking_level=settings.gemini_thinking_level or None,
+    )

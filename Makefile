@@ -1,7 +1,7 @@
 PORT ?= 8000
 UVICORN = uv run uvicorn --factory servicing.web.app:create_app --host 127.0.0.1 --port $(PORT)
 
-.PHONY: setup run dev test smoke evals lint fmt voice-check
+.PHONY: setup run dev test smoke evals bench load report lint fmt voice-check
 
 setup:  ## install Python 3.12 + dependencies (needs uv: https://docs.astral.sh/uv/)
 	uv sync
@@ -20,6 +20,15 @@ smoke:  ## end-to-end smoke test only
 
 evals:  ## every workflow pack's evals.yaml (scripted LLM: proves the harness, not model accuracy)
 	uv run python bench/evals.py
+
+bench:  ## mocked latency bench: journeys, per-stage timings, failure matrix (key-free, ~5 min)
+	uv run python bench/bench.py
+
+load:  ## concurrency ramp toward 1,000 conversations in one process (key-free, ~5 min)
+	uv run python bench/load.py
+
+report:  ## regenerate docs/latency.md from the newest result files
+	uv run python bench/report.py
 
 voice-check:  ## headless voice run against a running app (needs DEEPGRAM_API_KEY)
 	uv run --env-file .env python bench/voice_check.py http://127.0.0.1:$(PORT)

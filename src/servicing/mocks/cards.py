@@ -12,7 +12,7 @@ from fastapi import FastAPI, Header, HTTPException
 
 from servicing.finance import add_months
 from servicing.mocks.calendar import BUSINESS_DATE
-from servicing.mocks.faults import FaultInjector
+from servicing.mocks.faults import NO_TELEMETRY, FaultInjector
 
 SYSTEM = "cards"
 LATENCY = {"cards": 0.12, "statements": 0.45, "fees": 0.2}
@@ -130,7 +130,7 @@ def _now() -> str:
 
 
 def create_app(faults: FaultInjector) -> FastAPI:
-    app = FastAPI(title="Mock Cards (synthetic)")
+    app = FastAPI(title="Mock Cards (synthetic)", telemetry=NO_TELEMETRY)
     faults.register(SYSTEM)
 
     def owned(card_id: str, customer_id: str) -> dict:

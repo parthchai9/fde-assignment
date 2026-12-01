@@ -27,6 +27,20 @@ _DATE_WORDS = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)? (" + "|".join(_MONTHS) + 
 _DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s?(lakh|lac|crore)\b)?")
 _SCALE = {"lakh": 100_000, "lac": 100_000, "crore": 10_000_000}
+# Figures written as words are checked too ("two days", "twelve months", "twenty-five"). "One"
+# is left out: it is too often not a figure ("one moment", "the one on your card").
+_UNITS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen".split()
+)}  # fmt: skip
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_WORD_NUMBER = re.compile(
+    r"\b(?:(" + "|".join(_TENS) + r")(?:[ -](" + "|".join(w for w in _UNITS if w != "zero") + r"))?"
+    r"|(" + "|".join(w for w in _UNITS if w not in ("zero", "one")) + r"))\b",
+    re.IGNORECASE,
+)
+# List numbering ("1.", "2)") at the start of a line is layout, not a figure.
+_LIST_MARKER = re.compile(r"(?m)^\s*\d{1,2}[.)](?=\s|$)")
 # Sentence ends: terminal punctuation followed by whitespace. "8.75" and "₹1,23,456.78" don't split.
 _SENTENCE_END = re.compile(r"[.!?](?=\s)")
 
@@ -67,10 +81,20 @@ def _numbers(text: str) -> list[float]:
     return values
 
 
+def _word_numbers(text: str) -> list[float]:
+    out = []
+    for m in _WORD_NUMBER.finditer(text):
+        if m.group(3):
+            out.append(float(_UNITS[m.group(3).lower()]))
+        else:
+            out.append(float(_TENS[m.group(1).lower()] + (_UNITS[m.group(2).lower()] if m.group(2) else 0)))
+    return out
+
+
 def figures(text: str) -> tuple[list[float], list[date]]:
-    """The figures in a piece of text: numbers (amounts, rates, counts) and dates."""
-    dates, rest = _dates(text)
-    return _numbers(rest), dates
+    """The figures in a piece of text: numbers (amounts, rates, counts, also as words) and dates."""
+    dates, rest = _dates(_LIST_MARKER.sub(" ", text))
+    return _numbers(rest) + _word_numbers(rest), dates
 
 
 @dataclass
@@ -128,9 +152,9 @@ class Grounding:
         n = round(n, 2)
         if n in self.numbers:
             return True
-        # An amount may be rounded to the rupee (₹1,23,457 for 123456.78). Small values (rates,
-        # counts, months) must match exactly: 9% is not 9.25%.
-        return n >= 100 and n == int(n) and any(round(v) == n for v in self.numbers)
+        # An amount may be written in whole rupees, rounded or cut (₹1,23,457 or ₹1,23,456 for
+        # 123456.78). Small values (rates, counts, months) must match exactly: 9% is not 9.25%.
+        return n >= 100 and n == int(n) and any(abs(v - n) < 1 for v in self.numbers)
 
 
 def _leaves(value: object) -> Iterator[object]:

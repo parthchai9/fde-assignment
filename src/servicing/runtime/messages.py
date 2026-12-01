@@ -13,6 +13,7 @@ class ToolCall(BaseModel):
     id: str
     name: str
     args: dict[str, Any]
+    signature: str | None = None  # opaque provider data to send back with the call (Gemini thought signature)
 
 
 class UserMsg(BaseModel):

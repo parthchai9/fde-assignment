@@ -1,0 +1,29 @@
+{
+  "kind": "voice_cpu",
+  "date": "2026-12-01T14:43:50+00:00",
+  "git_commit": "16bb297",
+  "git_dirty": true,
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "Apple M4",
+    "cpus": 10,
+    "python": "3.12.16"
+  },
+  "labels": {
+    "audio": "Deepgram-synthesized speech from the voice scripts, with 1.5 s pauses, 16 kHz mono",
+    "models": "Silero VAD and Smart Turn v3 (ONNX, cpu_count=1), as configured in the app",
+    "scope": "local model CPU only; STT and TTS run at the provider"
+  },
+  "audio_seconds": 23.1,
+  "vad_cpu_ms_per_audio_s": 8.95,
+  "end_of_turn_cpu_ms_per_check": {
+    "n": 18,
+    "p50": 74.0,
+    "p95": 77.1,
+    "p99": 77.1,
+    "max": 77.1
+  },
+  "pauses_per_audio_s": 0.346,
+  "derived_cpu_ms_per_call_second": 34.55,
+  "derived_calls_per_core": 28
+}

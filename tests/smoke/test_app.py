@@ -127,3 +127,27 @@ def test_crm_down_at_login_still_signs_in(settings):
         client.put("/api/dev/faults/crm", json={"profile": "down"})
         login = client.post("/api/login", json={"customer_id": "C002"})
         assert login.status_code == 200 and len(login.json()["packs"]) == 2
+
+
+def test_each_turn_has_a_trace_with_its_stages(settings):
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/login", json={"customer_id": "C001"})
+        with client.websocket_connect("/ws/chat") as ws:
+            ws.send_json({"text": "My EMI went up. Why?"})
+            end = receive_turn(ws)[-1]
+            ws.send_json({"text": "When is my next EMI due?"})
+            assert receive_turn(ws)[-1]["trace_id"] != end["trace_id"]  # one trace per turn, not per connection
+        spans = client.get(f"/api/dev/trace/{end['trace_id']}").json()["spans"]
+
+    by_id = {s["id"]: s for s in spans}
+    [turn] = [s for s in spans if s["name"] == "turn"]
+    assert turn["attrs"]["turn.pack"] == "loans" and "turn.first_text_ms" in turn["attrs"]
+    llm = [s for s in spans if s["name"] == "llm"]
+    assert len(llm) == 2 and all(by_id[s["parent"]]["name"] == "turn" for s in llm)  # tool call, then answer
+    [tool] = [s for s in spans if s["name"] == "tool"]
+    assert tool["attrs"]["tool.name"] == "get_rate_history" and by_id[tool["parent"]]["name"] == "turn"
+    backend = [s for s in spans if s["name"] == "backend"]
+    assert {s["attrs"]["backend.system"] for s in backend} == {"loans", "policy"}
+    assert all(by_id[s["parent"]]["name"] == "tool" for s in backend if s["attrs"]["backend.system"] == "policy")
+    assert {s["attrs"]["backend.op"] for s in backend} >= {"/loans/{id}/rate-history", "/clauses/{id}"}
+    assert all(s["attrs"]["backend.outcome"] == "ok" for s in backend)

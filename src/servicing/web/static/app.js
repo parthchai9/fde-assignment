@@ -231,7 +231,16 @@ function onEvent(ev) {
       floor.turn = false;
       updateFloor();
       if (ev.interrupted && botBubble) botBubble.textContent += " …";
-      append(el("div", { class: "meta" }, ev.interrupted ? `interrupted after ${ev.ms} ms` : `${ev.ms} ms`));
+      {
+        const meta = el("div", { class: "meta" }, ev.interrupted ? `interrupted after ${ev.ms} ms` : `${ev.ms} ms`);
+        if (ev.trace_id) {
+          const link = el("button", { type: "button", class: "link small-link", title: `trace ${ev.trace_id}` }, "timeline");
+          link.onclick = () => showTimeline(ev.trace_id, true);
+          meta.append(" · ", link);
+          if (!$("dev").hidden) showTimeline(ev.trace_id, false);
+        }
+        append(meta);
+      }
       $("send").disabled = false;
       break;
     case "voice_state":
@@ -416,6 +425,51 @@ async function refreshDev() {
     tr.appendChild(el("td", {}, `${c.ms} ms`));
     calls.appendChild(tr);
   });
+}
+
+// --- turn timeline: one turn's trace as a waterfall (ADR-0010) ---
+
+function spanLabel(s) {
+  const a = s.attrs;
+  if (s.name === "turn") return `turn (${a["turn.channel"]}, ${a["turn.pack"]})`;
+  if (s.name === "llm") {
+    const ttft = a["llm.ttft_ms"] !== undefined ? `, first token ${a["llm.ttft_ms"]} ms` : "";
+    return `model round ${a["llm.round"]}${ttft}`;
+  }
+  if (s.name === "tool") return `tool ${a["tool.name"]}${a["tool.status"] !== "ok" ? ` (${a["tool.status"]})` : ""}`;
+  if (s.name === "backend") {
+    const retry = a["backend.attempt"] > 1 ? ` #${a["backend.attempt"]}` : "";
+    return `${a["backend.system"]} ${a["backend.op"]}${retry} ${a["backend.outcome"]}`;
+  }
+  if (s.name === "action") return `action ${a["action.name"]}: ${a["action.outcome"]}`;
+  return s.name;
+}
+
+async function showTimeline(traceId, openPanel) {
+  if (openPanel && $("dev").hidden) toggleDev();
+  const r = await fetch(`/api/dev/trace/${traceId}`);
+  if (!r.ok) return;
+  const { spans } = await r.json();
+  const byId = new Map(spans.map((s) => [s.id, s]));
+  const depth = (s) => (s.parent && byId.has(s.parent) ? 1 + depth(byId.get(s.parent)) : 0);
+  const total = Math.max(...spans.map((s) => s.start_ms + s.ms), 1);
+  const turn = spans.find((s) => s.name === "turn");
+  const rows = spans.map((s) => {
+    const row = el("div", { class: `tl-row tl-${s.name}` });
+    const label = el("div", { class: "tl-label", title: spanLabel(s) }, spanLabel(s));
+    label.style.paddingLeft = `${depth(s) * 10}px`;
+    const track = el("div", { class: "tl-track" });
+    const bar = el("div", { class: "tl-bar" });
+    bar.style.left = `${(s.start_ms / total) * 100}%`;
+    bar.style.width = `max(2px, ${(s.ms / total) * 100}%)`;
+    track.appendChild(bar);
+    row.append(label, track, el("div", { class: "tl-ms" }, `${s.ms} ms`));
+    return row;
+  });
+  const first = turn?.attrs["turn.first_text_ms"];
+  const head = el("div", { class: "muted small" },
+    `trace ${traceId.slice(0, 12)}… · ${total.toFixed(0)} ms${first !== undefined ? ` · first sentence at ${first} ms` : ""}`);
+  $("dev-timeline").replaceChildren(head, ...rows);
 }
 
 function toggleDev() {

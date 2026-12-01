@@ -1,6 +1,8 @@
 """Fault injection for the mock systems (ADR-0006): make a backend slow, flaky or down on cue.
 
-Randomness is seeded per system so tests and the bench are repeatable.
+Latency varies call to call (log-normal around each endpoint's base latency, capped), because
+real backends do and percentiles of a constant are meaningless. The spread is synthetic, not
+measured from any real system. Randomness is seeded per system so tests and the bench repeat.
 """
 
 from __future__ import annotations
@@ -11,6 +13,13 @@ from enum import StrEnum
 
 from fastapi import HTTPException
 
+# The mocks stand in for external systems: their own request spans would only add noise to our
+# traces, which time each backend call from the caller's side (ADR-0010).
+NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False}
+# A normal call is at most this many times its base latency, so it stays inside the gateway's
+# call timeout; only the "slow" fault pushes calls past it.
+MAX_SPREAD = 3.0
+
 
 class FaultProfile(StrEnum):
     NORMAL = "normal"
@@ -20,8 +29,17 @@ class FaultProfile(StrEnum):
 
 
 class FaultInjector:
-    def __init__(self, latency_scale: float = 1.0, seed: int = 7, flaky_rate: float = 0.3, slow_factor: float = 4.0):
+    def __init__(
+        self,
+        latency_scale: float = 1.0,
+        seed: int = 7,
+        flaky_rate: float = 0.3,
+        slow_factor: float = 4.0,
+        latency_spread: float = 0.3,  # sigma of the log-normal multiplier; 0 = constant latency
+    ):
         self.latency_scale = latency_scale
+        self._spread = latency_spread
+        self._latency_rngs: dict[str, random.Random] = {}
         self._seed = seed
         self._flaky_rate = flaky_rate
         self._slow_factor = slow_factor
@@ -63,6 +81,9 @@ class FaultInjector:
         """Simulated latency. Write handlers call this after committing, so a slow reply can
         time out the caller after the change was made: the case reconciliation exists for."""
         delay = base_latency_s * self.latency_scale
+        if delay > 0 and self._spread > 0:
+            rng = self._latency_rngs.setdefault(system, random.Random(f"{self._seed}:{system}:latency"))
+            delay *= min(rng.lognormvariate(0, self._spread), MAX_SPREAD)
         if self._profiles.get(system) is FaultProfile.SLOW:
             delay *= self._slow_factor
         if delay > 0:

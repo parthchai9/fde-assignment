@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.sessions import SessionMiddleware
 
-from servicing import assembly
+from servicing import assembly, telemetry
 from servicing.gateway.breaker import CircuitBreaker
 from servicing.gateway.core import BackendError, CallContext, Gateway
 from servicing.mocks.faults import FaultInjector, FaultProfile
@@ -31,7 +31,6 @@ from servicing.packs.model import Pack
 from servicing.runtime.actions import ActionFlow, Decision
 from servicing.runtime.audit import InMemoryAuditLog
 from servicing.runtime.llm import LLM
-from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import InMemorySessionStore, SessionStore
 from servicing.runtime.turns import SessionEvents, SessionExpired, UnknownPack
 from servicing.settings import Settings
@@ -80,7 +79,8 @@ def _configure_logging() -> None:
     logger = logging.getLogger("servicing")
     if not logger.handlers:
         handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        handler.addFilter(telemetry.TraceIdFilter())
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s: %(message)s"))
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
 
@@ -88,7 +88,9 @@ def _configure_logging() -> None:
 def create_app(settings: Settings | None = None, llm: LLM | None = None, store: SessionStore | None = None) -> FastAPI:
     _configure_logging()
     settings = settings or Settings()
-    llm = llm or ScriptedLLM(ttft_s=settings.scripted_ttft_s)
+    spans = telemetry.setup()
+    spans.write_to(settings.trace_file)
+    llm = llm or assembly.make_llm(settings)
     store = store or InMemorySessionStore()
     packs = load_default_packs(settings.packs_dir)
     events = SessionEvents()
@@ -123,6 +125,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
             events,
             actions,
             max_rounds=settings.max_tool_rounds,
+            llm_stall_timeout_s=settings.llm_stall_timeout_s,
             budgets_s={
                 "text": settings.turn_budget_text_s,
                 "voice": settings.turn_budget_voice_s,
@@ -274,6 +277,29 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
                 "calls": [vars(c) for c in list(gateway.recent_calls)[-25:]][::-1],
                 "audit": [r.model_dump(mode="json") for r in audit.recent(10)][::-1],
                 "stub_sms": stub_sms,
+            }
+
+        @app.get("/api/dev/trace/{trace_id}")
+        async def dev_trace(trace_id: str, request: Request) -> dict:
+            """One turn's spans, as offsets from the turn's start, for the dev panel's timeline."""
+            await current_session_id(request)
+            found = spans.trace(trace_id)
+            if not found:
+                raise HTTPException(404, "no such trace (or not finished yet)")
+            t0 = min(s["start_ns"] for s in found)
+            return {
+                "trace_id": trace_id,
+                "spans": [
+                    {
+                        "id": s["span_id"],
+                        "parent": s["parent_id"],
+                        "name": s["name"],
+                        "start_ms": round((s["start_ns"] - t0) / 1e6, 1),
+                        "ms": round(s["ms"], 1),
+                        "attrs": s["attrs"],
+                    }
+                    for s in found
+                ],
             }
 
         @app.put("/api/dev/faults/{system}")

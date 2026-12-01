@@ -21,10 +21,14 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, Literal
 
+from opentelemetry import context as otel_context
+from opentelemetry import trace
+
 from servicing.gateway.core import CallContext
 from servicing.runtime.actions import ActionFlow, Decision, Emit
 from servicing.runtime.engine import Engine, EngineEvent, TextOut
 from servicing.runtime.session import Session, SessionStore, VersionConflict
+from servicing.telemetry import tracer
 from servicing.tools.base import PackPolicy, ToolDeps
 
 log = logging.getLogger("servicing.turns")
@@ -139,10 +143,22 @@ class TurnRunner:
                 raise SessionExpired(session_id)
             turn_id = uuid.uuid4().hex[:12]
             start = time.perf_counter()
+            # One trace per turn (ADR-0010). The span is made current for the turn's body, so
+            # model rounds, tools, backend calls and action steps nest under it.
+            span = tracer.start_span(
+                "turn",
+                # A root span: a turn is its own trace, not part of the connection that carried it.
+                context=otel_context.Context(),
+                attributes={"turn.id": turn_id, "turn.channel": channel, "turn.pack": session.pack_id},
+            )
+            token = otel_context.attach(trace.set_span_in_context(span))
+            trace_id = f"{span.get_span_context().trace_id:032x}"
             self._events.publish(
-                session_id, {"type": "turn_start", "turn_id": turn_id, "channel": channel, "user_text": text}
+                session_id,
+                {"type": "turn_start", "turn_id": turn_id, "trace_id": trace_id, "channel": channel, "user_text": text},
             )
             interrupted = False
+            first_text_ms: float | None = None
             try:
                 ctx = CallContext.with_budget(session.customer_id, self._budgets_s[channel])
 
@@ -151,6 +167,10 @@ class TurnRunner:
 
                 deps = self._deps_for(ctx, self._engines[session.pack_id].pack.policy)
                 async for ev in body(session, deps, emit):
+                    if first_text_ms is None and isinstance(ev, TextOut):
+                        # Time to the first sentence the customer sees (or, on voice, hears).
+                        first_text_ms = (time.perf_counter() - start) * 1000
+                        span.set_attribute("turn.first_text_ms", round(first_text_ms, 1))
                     self._events.publish(session_id, ev.model_dump(mode="json"))
                     yield ev
             except asyncio.CancelledError:
@@ -161,17 +181,21 @@ class TurnRunner:
                 # what was said before the customer cut in.
                 await asyncio.shield(self._save(session))
                 ms = round((time.perf_counter() - start) * 1000, 1)
+                span.set_attribute("turn.interrupted", interrupted)
                 self._events.publish(
                     session_id,
                     {
                         "type": "turn_end",
                         "turn_id": turn_id,
+                        "trace_id": trace_id,
                         "channel": channel,
                         "ms": ms,
                         "interrupted": interrupted,
                     },
                 )
                 log.info("turn %s channel=%s ms=%.1f interrupted=%s", turn_id, channel, ms, interrupted)
+                span.end()
+                otel_context.detach(token)
 
     async def _save(self, session) -> None:
         try:

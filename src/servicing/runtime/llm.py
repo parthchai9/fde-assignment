@@ -1,4 +1,4 @@
-"""LLM interface the engine depends on. Implementations: ScriptedLLM (key-free), Claude (later)."""
+"""LLM interface the engine depends on. Implementations: ScriptedLLM (key-free), GeminiLLM."""
 
 from __future__ import annotations
 

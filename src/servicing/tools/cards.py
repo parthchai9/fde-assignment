@@ -174,6 +174,7 @@ async def get_card_fees(_: NoArgs, deps: ToolDeps) -> ToolResult:
                 "charged_on": fee.charged_on.isoformat(),
                 "amount": fee.amount,
                 "gst": fee.gst,
+                "total": round(fee.amount + fee.gst, 2),
                 "verdict": review.verdict if review else None,
                 "verdict_reason": review.reason if review else None,
                 "eligible_again": review.eligible_again.isoformat() if review and review.eligible_again else None,

@@ -1,0 +1,241 @@
+{
+  "kind": "evals",
+  "date": "2026-12-01T14:34:23+00:00",
+  "git_commit": "16bb297",
+  "git_dirty": true,
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "Apple M4",
+    "cpus": 10,
+    "python": "3.12.16"
+  },
+  "labels": {
+    "llm": "gemini:gemini-3.5-flash-lite (real model, hosted)",
+    "backends": "mock systems in-process (ASGI), zero latency: turn time here is mostly model time"
+  },
+  "pause_s": 12.0,
+  "cases": 13,
+  "tool_selection_ok": 12,
+  "figures_ok": 11,
+  "grounding_violations": 0,
+  "all_ok": 10,
+  "turn_ms": {
+    "n": 13,
+    "p50": 1921.0,
+    "p95": 2739.9,
+    "p99": 2739.9,
+    "max": 2739.9
+  },
+  "first_text_ms": {
+    "n": 13,
+    "p50": 1800.5,
+    "p95": 2703.5,
+    "p99": 2703.5,
+    "max": 2703.5
+  },
+  "cases_detail": [
+    {
+      "case": "cards/bill-higher",
+      "ok": true,
+      "tools": [
+        "explain_card_bill"
+      ],
+      "expected_tools": [
+        "explain_card_bill"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2140.1,
+      "first_text_ms": 2026.4,
+      "reply": "Your latest bill totals \u20b930,542.49, which is \u20b98,858.49 higher than your previous bill of \u20b921,684. This increase is due to higher purchases of \u20b928,627, plus a late payment fee of \u20b9750, finance charges of \u20b9873.30, and GST of \u20b9292.19, because your October bill was paid two days late on 6 November 2026."
+    },
+    {
+      "case": "cards/bill-lower",
+      "ok": false,
+      "tools": [
+        "explain_card_bill"
+      ],
+      "expected_tools": [
+        "explain_card_bill"
+      ],
+      "missing_figures": [
+        "\u20b92,740"
+      ],
+      "violations": [],
+      "turn_ms": 1651.8,
+      "first_text_ms": 1606.6,
+      "reply": "Your current bill total is \u20b99,914.63, compared to \u20b912,655 for the previous bill. Purchases are lower at \u20b98,425, but your new bill includes \u20b9750 in late payment fees, \u20b9512.40 in finance charges, and \u20b9227.23 in GST because your October bill was paid two days late on 10 November 2026."
+    },
+    {
+      "case": "cards/fees",
+      "ok": true,
+      "tools": [
+        "get_card_fees"
+      ],
+      "expected_tools": [
+        "get_card_fees"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 1483.9,
+      "first_text_ms": 1469.3,
+      "reply": "You were charged a late payment fee of \u20b9750 plus \u20b9135 GST, making a total of \u20b9885 on 15 November 2026. This fee is currently waivable under our policy since it was paid within 7 days and no fee was waived in the last 12 months."
+    },
+    {
+      "case": "cards/waive-late-fee",
+      "ok": true,
+      "tools": [
+        "get_card_fees",
+        "propose_fee_reversal"
+      ],
+      "expected_tools": [
+        "get_card_fees",
+        "propose_fee_reversal"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 1712.5,
+      "first_text_ms": 1711.9,
+      "reply": "I'll request a reversal of the \u20b9750 late payment fee and the \u20b9135 GST on it, \u20b9885 in all, on your card ending 4417. This uses your one goodwill waiver for 12 months. Shall I submit it?"
+    },
+    {
+      "case": "cards/waive-refused-once-a-year",
+      "ok": false,
+      "tools": [
+        "get_card_fees",
+        "propose_fee_reversal"
+      ],
+      "expected_tools": [
+        "get_card_fees"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2739.9,
+      "first_text_ms": 2703.5,
+      "reply": "I cannot waive the late payment fee of \u20b9885 charged on 12 November 2026. A fee was already waived on 20 June 2026, and only one waiver is allowed in any 12 months. You will be eligible for another fee waiver from 20 June 2027."
+    },
+    {
+      "case": "loans/j1-why-emi",
+      "ok": false,
+      "tools": [
+        "get_rate_history"
+      ],
+      "expected_tools": [
+        "get_rate_history"
+      ],
+      "missing_figures": [
+        "\u20b924,471"
+      ],
+      "violations": [],
+      "turn_ms": 1384.5,
+      "first_text_ms": 1232.7,
+      "reply": "Your EMI went up because your interest rate increased from 8.5% to 9.25% effective 1 November 2026 due to a benchmark rate reset of +0.75%. Under your loan policy, floating-rate loans are linked to the benchmark, so your EMI was recalculated to \u20b925,575 while keeping your remaining tenure unchanged."
+    },
+    {
+      "case": "loans/j1-prepay-50k",
+      "ok": true,
+      "tools": [
+        "simulate_prepayment"
+      ],
+      "expected_tools": [
+        "simulate_prepayment"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2279.7,
+      "first_text_ms": 2279.2,
+      "reply": "If you prepay \u20b950,000 today, you would save \u20b91,44,174 in interest and shorten your loan tenure by 7 months, with no prepayment charges."
+    },
+    {
+      "case": "loans/j1-follow-up-lower-emi",
+      "ok": true,
+      "tools": [
+        "simulate_prepayment"
+      ],
+      "expected_tools": [
+        "simulate_prepayment"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2240.1,
+      "first_text_ms": 2232.1,
+      "reply": "If you prepay \u20b950,000 to reduce your EMI, your new EMI would become \u20b925,061 and you would save \u20b942,627 in interest. There is no prepayment charge."
+    },
+    {
+      "case": "loans/j2-failed-payments",
+      "ok": true,
+      "tools": [
+        "get_failed_payments"
+      ],
+      "expected_tools": [
+        "get_failed_payments"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2140.9,
+      "first_text_ms": 2137.6,
+      "reply": "Yes, two EMI payments failed in the last 6 months. The payment of \u20b924,470.78 due on 5 July 2026 failed due to insufficient funds, and a bounce charge of \u20b9590 was applied as the failure was on your side. Another payment of \u20b924,470.78 due on 5 September 2026 failed due to a mandate processing error at the lender, and a bounce charge of \u20b9590 is outstanding, which can be reversed. Would you like to dispute that charge?"
+    },
+    {
+      "case": "loans/j2-dispute",
+      "ok": true,
+      "tools": [
+        "get_failed_payments",
+        "propose_payment_dispute"
+      ],
+      "expected_tools": [
+        "propose_payment_dispute"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 2324.0,
+      "first_text_ms": 2323.2,
+      "reply": "I'll raise a dispute to reverse the \u20b9590 bounce charge on your EMI due 5 September 2026, because the debit failed through an error at our end. Shall I submit it?"
+    },
+    {
+      "case": "loans/j3-options",
+      "ok": true,
+      "tools": [
+        "get_prepayment_options"
+      ],
+      "expected_tools": [
+        "get_prepayment_options"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 1921.0,
+      "first_text_ms": 1453.1,
+      "reply": "You can make part-prepayments of at least \u20b910,000 with zero foreclosure or prepayment charges. To close the loan completely by paying it off today, the total amount required is \u20b925,01,964, which includes a principal of \u20b924,85,000, accrued interest of \u20b916,374, and unpaid charges of \u20b9590. This foreclosure quote is valid until 4 December 2026."
+    },
+    {
+      "case": "loans/j3-options-lock-in",
+      "ok": true,
+      "tools": [
+        "get_prepayment_options"
+      ],
+      "expected_tools": [
+        "get_prepayment_options"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 1801.6,
+      "first_text_ms": 1800.5,
+      "reply": "You cannot foreclose your loan right now because foreclosure is only allowed starting 1 August 2027. There is no penalty charge applicable when you do become eligible."
+    },
+    {
+      "case": "loans/j3-prepayment-request",
+      "ok": true,
+      "tools": [
+        "propose_part_prepayment"
+      ],
+      "expected_tools": [
+        "propose_part_prepayment"
+      ],
+      "missing_figures": [],
+      "violations": [],
+      "turn_ms": 923.2,
+      "first_text_ms": 922.5,
+      "reply": "I'll place a part-prepayment of \u20b950,000 on loan HL-20931, keeping your EMI and shortening the loan, free of charge. Shall I submit it? I'll then send a code to your mobile ending 4821."
+    }
+  ]
+}

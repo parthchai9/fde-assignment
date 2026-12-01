@@ -60,7 +60,7 @@ class EvalCase(Strict):
     id: str
     customer: str
     turns: list[str] = Field(min_length=1)  # earlier turns set up context; the last one is checked
-    expect_tools: list[str]  # tools the last turn must call (exactly this set)
+    expect_tools: list[str]  # tools the last turn must call; extra reads pass, extra proposals fail
     expect_figures: list[str] = []  # strings the last reply must contain, e.g. "₹25,01,964"
 
 

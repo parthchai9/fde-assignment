@@ -12,6 +12,8 @@ dependencies = [
     "itsdangerous>=2.2",
     "pipecat-ai[deepgram,silero,webrtc]>=1.17.0",
     "pyyaml>=6",
+    "opentelemetry-sdk>=1.30",
+    "google-genai>=1.0",
 ]
 
 [dependency-groups]

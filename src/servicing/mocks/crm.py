@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, Header, HTTPException
 
-from servicing.mocks.faults import FaultInjector
+from servicing.mocks.faults import NO_TELEMETRY, FaultInjector
 
 SYSTEM = "crm"
 LATENCY = {"profile": 0.12}
@@ -44,7 +44,7 @@ _CUSTOMERS: dict[str, dict] = {
 
 
 def create_app(faults: FaultInjector) -> FastAPI:
-    app = FastAPI(title="Mock CRM (synthetic)")
+    app = FastAPI(title="Mock CRM (synthetic)", telemetry=NO_TELEMETRY)
     faults.register(SYSTEM)
 
     @app.get("/customers/me")

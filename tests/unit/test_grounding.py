@@ -26,7 +26,9 @@ def test_indian_amount_words_are_normalised():
 def test_amounts_may_be_rounded_to_the_rupee():
     g = grounded({"interest_saved": 144_173.62})
     assert g.unsupported("You save about ₹1,44,174.") == []
+    assert g.unsupported("You save ₹1,44,173.") == []  # cut rather than rounded: still within a rupee
     assert g.unsupported("You save ₹1,44,173.62.") == []
+    assert g.unsupported("You save ₹1,44,172.") == ["144172"]
 
 
 def test_small_values_must_match_exactly():
@@ -62,3 +64,17 @@ def test_sentence_buffer_splits_on_sentence_ends_only_and_keeps_spacing():
     parts = buf.feed("Your rate is 9.25% now. It was ₹24,471.50 before") + buf.feed("! And then?") + [buf.flush()]
     assert parts == ["Your rate is 9.25% now.", " It was ₹24,471.50 before!", " And then?"]
     assert "".join(parts) == "Your rate is 9.25% now. It was ₹24,471.50 before! And then?"
+
+
+def test_list_numbering_is_not_a_figure():
+    g = grounded({"emi": 25_575.0})
+    assert g.unsupported("Here is why:\n\n1.") == []
+    assert g.unsupported("2) Your EMI is ₹25,575.") == []
+    assert g.unsupported("Option 3 costs ₹25,575.") == ["3"]  # mid-sentence numbers are still checked
+
+
+def test_figures_written_as_words_are_checked():
+    assert figures("paid two days late, within twenty-five days, after twelve months")[0] == [2, 25, 12]
+    g = grounded({"days_late": 2, "period_months": 12})
+    assert g.unsupported("It arrived two days late; one waiver per twelve months.") == []
+    assert g.unsupported("It arrived three days late.") == ["3"]

@@ -12,7 +12,7 @@ from collections.abc import Iterable
 
 from fastapi import FastAPI, HTTPException
 
-from servicing.mocks.faults import FaultInjector
+from servicing.mocks.faults import NO_TELEMETRY, FaultInjector
 from servicing.packs.model import ClauseConfig
 
 SYSTEM = "policy"
@@ -20,7 +20,7 @@ LATENCY = {"clause": 0.25}
 
 
 def create_app(faults: FaultInjector, clauses: Iterable[ClauseConfig]) -> FastAPI:
-    app = FastAPI(title="Mock Policy Knowledge (synthetic)")
+    app = FastAPI(title="Mock Policy Knowledge (synthetic)", telemetry=NO_TELEMETRY)
     faults.register(SYSTEM)
     by_id = {
         c.id: {

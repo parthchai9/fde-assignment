@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from servicing.mocks.calendar import BUSINESS_DATE, add_working_days
-from servicing.mocks.faults import FaultInjector
+from servicing.mocks.faults import NO_TELEMETRY, FaultInjector
 
 SYSTEM = "serviceops"
 # The write is slowest. Under the "slow" fault it exceeds the gateway's call timeout after
@@ -43,7 +43,7 @@ def _outcome(type_: str) -> tuple[str, dict]:
 
 
 def create_app(faults: FaultInjector) -> FastAPI:
-    app = FastAPI(title="Mock Service Operations (synthetic)")
+    app = FastAPI(title="Mock Service Operations (synthetic)", telemetry=NO_TELEMETRY)
     faults.register(SYSTEM)
     requests: dict[str, dict] = {}
     by_key: dict[tuple[str, str], str] = {}  # (customer, idempotency key) -> request id
