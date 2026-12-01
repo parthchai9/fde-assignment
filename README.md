@@ -1,5 +1,5 @@
 # FDE Take-Home — Blue Machines
-Status: depth phase. Three loan journeys run end to end over text and live voice, across five mock backend systems, with two confirmed actions. The LLM step is scripted until Claude is wired in. Workflow packs, the second workflow and measurement are still to come (see [docs/plan.md](docs/plan.md)).
+Status: depth phase. Two workflows run on one shared runtime, over text and live voice: home loans (three journeys, two confirmed actions) and credit cards (one journey, one confirmed action). Each is a workflow pack, a folder of config. Six mock backend systems sit behind them. The LLM step is scripted until Claude is wired in. Measurement is still to come (see [docs/plan.md](docs/plan.md)).
 
 ## Setup
 Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`). It installs Python 3.12 and all dependencies.
@@ -12,13 +12,18 @@ make setup
 make run          # http://127.0.0.1:8000
 make dev          # same, reloads on code changes
 ```
-Sign in as a synthetic customer (Asha Rao has the richer data) and try the journeys. The suggestion chips under the chat cover each one.
+Sign in as a synthetic customer (Asha Rao has the richer data) and try the journeys. Both customers hold a home loan and a credit card: switch product with the toggle above the chat. The suggestion chips under the chat cover each journey.
 
 | Journey | Ask | What happens |
 |---|---|---|
 | J1 Explain and simulate | *"My EMI went up this month. Why? And if I prepay ₹50,000 today, how much interest would I save?"*, then *"What about reducing the EMI instead?"* | Rate history and the rate-reset clause; prepayment figures from the calculator |
 | J2 Failed payments → dispute | *"Did any of my EMI payments fail in the last 6 months?"*, then *"Please dispute that charge"* | Each bounce charge judged against policy; a dispute is proposed for the one that shouldn't apply |
 | J3 Options → prepayment | *"What are my options to close the loan early?"*, then *"Go ahead with a prepayment of ₹50,000"* | Lock-in, charges and the foreclosure amount across three systems; a part-prepayment request |
+| Cards: bill → fee reversal | *"Why is my credit card bill higher this month?"*, then *"Can you waive the late fee?"* | The two bills compared by category, with the late payment from Payments; the late fee judged against the once-a-year waiver rule, then a reversal request (Vikram Shah's waiver is already used, so his is refused) |
+
+**Workflow packs.** A product's assistant is a folder under `packs/`: `pack.yaml` (instructions, which shared tools it uses, which actions need a one-time code, voice fillers, suggestions), `rules.yaml` (its policy clauses: rule type plus synthetic values) and `evals.yaml` (questions with the tools and figures each must produce). Logic stays in typed Python; YAML only names it and sets values. Packs are checked at startup, and a mistake stops the app with a message naming the file and field. The cards pack reuses the runtime, the Payments and Service Operations systems, the service-requests tool and the action flow, and adds the Cards system, three tools and one rule type.
+
+**Every figure comes from a tool.** Before a sentence the model wrote reaches the screen or the speaker, each figure in it must match a value a tool returned in the conversation (or one the customer said). A sentence that fails is dropped and shows up in the Dev panel under *Number check*.
 
 **Actions are confirmed by the customer, in code.** The assistant only proposes: a confirmation card shows exactly what will be submitted. Approve with the button or by saying "yes" (or "no"). A part-prepayment moves money, so it also needs a one-time code; the demo shows it in the Dev panel under *Stub SMS* instead of sending one. Each request is sent once with an idempotency key, and every outcome lands in the *Audit trail*.
 
@@ -40,16 +45,19 @@ Voice works best in Chrome. Use headphones or speakers. An echo guard stops the 
 ```
 make test         # all tests, key-free
 make smoke        # end-to-end smoke test only
+make evals        # every pack's evals.yaml: tool selection, figures, grounding (scripted LLM: proves the harness, not model accuracy)
 make lint
 make voice-check  # headless voice run against a running app: synthesized speech in, transcript and timings out (needs DEEPGRAM_API_KEY)
 ```
 
 ## Layout
-- `src/servicing/runtime/`: engine (tool loop), LLM interface, scripted LLM, sessions, the action flow (confirmation, one-time code, audit).
-- `src/servicing/tools/`: typed tools with sourced results; figures come from `finance.py`. Action specs in `tools/actions.py`.
-- `src/servicing/rules/`: policy rules as code (prepayment, foreclosure, bounce charges); their values come from the Policy system.
+- `packs/`: one folder per workflow pack (`loans`, `cards`).
+- `src/servicing/packs/`: pack models, the loader with startup validation, and the eval runner.
+- `src/servicing/runtime/`: engine (tool loop), number-grounding check, LLM interface, scripted LLM, sessions, the action flow (confirmation, one-time code, audit).
+- `src/servicing/tools/`: the shared tool catalog (typed tools with sourced results; figures come from `finance.py` and `statements.py`). Action specs in `tools/actions.py`.
+- `src/servicing/rules/`: policy rules as code (prepayment, foreclosure, bounce charges, fee waiver) and the rule-type registry; their values come from the packs' `rules.yaml` via the Policy system.
 - `src/servicing/gateway/`: the single path for backend calls, plus typed adapters.
-- `src/servicing/mocks/`: the five mock backend systems (CRM, Loan Management, Payments, Policy Knowledge, Service Operations) as HTTP services with synthetic data, answering as of a fixed business date (1 December 2026).
+- `src/servicing/mocks/`: the mock backend systems as HTTP services with synthetic data, answering as of a fixed business date (1 December 2026): the five the assignment names (CRM, Loan Management, Payments, Policy Knowledge, Service Operations) plus Cards for the second workflow.
 - `src/servicing/voice/`: Pipecat voice pipeline, the bridge to the engine, echo guard, speech formatting.
 - `src/servicing/web/`: FastAPI app and the static UI (plain browser WebRTC for voice).
 - `bench/`: measurement and check scripts.

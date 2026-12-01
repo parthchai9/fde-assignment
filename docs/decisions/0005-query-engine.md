@@ -42,6 +42,18 @@ Status: accepted    Date: 2026-12-01
    - It runs against real Claude when there's a key. With no key, it runs against the scripted fake, and only proves the harness works.
    - It reports tool-selection accuracy and grounding violations. Those numbers drive the forced-path trigger below.
 
+## Amendment (2026-12-01, build)
+How the number-grounding check (item 3) and the check set (item 7) work in the build:
+- **Where it runs.** In the engine, on the model's text only. Templated text (confirmation questions, action outcomes) comes from code, so it is not checked. Text is released a sentence at a time, and a sentence is released only if every figure in it is grounded. Voice already speaks sentence by sentence, so this adds no wait before speech beyond the first full sentence. Still to be measured.
+- **What counts as grounded.** A figure is grounded if it matches a value the conversation's tools returned. That means the whole conversation, not only the current turn, because follow-ups refer back to earlier figures. Values come from tool data, card cells, notes, the numbers inside returned text, and counts of returned items ("2 failed payments"). Numbers the customer said also count ("the last 6 months").
+- **Normalisation.**
+  - Indian grouping and lakh or crore words: ₹24,85,000, 24.85 lakh and 2485000 are the same figure.
+  - Dates are compared as dates.
+  - Identifiers such as HL-20931, PP-1 or SR-10001 are not figures.
+  - An amount of ₹100 or more may be rounded to the rupee. Smaller values (rates, months, counts) must match exactly, so 9% doesn't pass for 9.25%.
+- **On failure.** The sentence is dropped and logged as a violation, which the dev panel shows. Conversation history keeps only what the customer got. If every sentence is dropped, the customer is told the figures are on the cards.
+- **Check set.** It lives in each pack's `evals.yaml`, so a new workflow brings its own. `make evals` reports tool selection, missing figures and grounding violations, labelled with the LLM used. With the scripted LLM, 13 of 13 cases pass with 0 violations (from a run). That proves the harness and the journeys, not model accuracy. The real-Claude run is still to come.
+
 ## Trade-offs accepted
 - More tokens and LLM round trips than a router, especially on chained questions. Mitigated by parallel tool calls and prompt caching, and accepted for the flexibility.
 - The grounding check can drop a correct sentence whose number format it fails to normalise. The figure is still on the card. We tune normalisation on the check set.

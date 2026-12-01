@@ -57,6 +57,33 @@ Status: accepted    Date: 2026-12-01
    - It reuses everything else, including the CRM, Payments and Service Ops tools.
    - The write-up reports the size of that addition from git (files and lines), never estimated.
 
+## Amendment (2026-12-01, build)
+How the build realises the decision, and where it differs:
+- **Packs are folders under `packs/`,** one per product (`loans`, `cards`). They're loaded and checked at startup against the runtime's three catalogs: tools, actions and rule types. A mistake stops the start, and every problem is listed with its file and field, not just the first. Checks:
+  - names exist, and YAML keys are known;
+  - each clause's parameters fit its rule type's typed model;
+  - each enabled tool's rule types have a clause, and its actions are allowed;
+  - each allowed action has a tool that proposes it;
+  - fillers and eval expectations name only enabled tools;
+  - no two packs serve the same product or define the same clause ID;
+  - `rules.yaml` says `synthetic: true`.
+- **Tools declare what they need.** A tool in the catalog lists the rule types it reads and the actions it can propose. It finds its clause by rule type through the session's pack (`deps.pack.clause_id("fee_waiver")`), not a hard-coded ID. The one-time-code setting comes from `pack.yaml`. The engine refuses a proposal the pack doesn't allow, or one whose code setting differs from the pack's.
+- **`rules.yaml` seeds the Policy system.** The clause text and values for both products live in the packs. The mock Policy system serves them, standing in for a policy system the business publishes to. Tools still fetch clauses through the gateway, so policy outages, cached copies and citations behave as before.
+- **The pack is chosen from the CRM's products,** in CRM order, at sign-in. The UI shows a product switch when the customer has more than one. Switching keeps the session's identity and history. A pending action is cancelled and audited, not carried into the other product. If the CRM is down at sign-in, every pack is offered: the backend systems still check ownership.
+- **Built from the original list:** ID, products, instructions, enabled tools, actions with their code setting, voice fillers, a voice greeting, UI suggestions, and `evals.yaml` with a runner (`make evals`).
+- **Not built yet:**
+  - Per-pack gateway overrides: timeouts are per call and the gateway is shared.
+  - A voice ID: one TTS voice for now.
+  - A per-tool card-kind mapping: tools build generic cards (key-value, table, confirmation) in code, and the UI needs no per-pack code. The tested claim, that a second workflow needs no frontend code, holds without it.
+  - The timeline and evidence card kinds.
+- **What the cards pack added:**
+  - Shared systems and tools now take an account ID, not a loan ID: Payments, Service Operations, proposals and audit records. Cards could not reuse them otherwise.
+  - New code: the Cards system and adapter, three tools, the bill-comparison calculator, the `fee_waiver` rule type and the three YAML files.
+  - One line or entry in each shared catalog.
+  - A `fee_reversal` request type in Service Operations.
+  - Card planning in the scripted LLM, which stands in for a real model and goes away with one.
+  - Exact sizes are reported from git in the write-up, not estimated here.
+
 ## Trade-offs accepted
 - About half a day for the loader, registry and validation, instead of hard-wiring packs in code.
 - YAML is less refactor-friendly than Python. Startup validation and keeping logic out of YAML limit the damage.
