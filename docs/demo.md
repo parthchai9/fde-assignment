@@ -40,8 +40,9 @@ Click 🎙. The bar shows **Listening, Hearing you, Thinking, Speaking**.
 
 ## 5. Failure on cue (3 min)
 In the Dev panel:
-1. Set **policy → down**. Ask *"Why did my EMI go up?"*. The answer comes with the clause **from a cached copy, labelled as cached, with its time**. A partial answer, not an error.
-2. Set **loans → down**. Ask twice more. The breaker goes **open**, and the timeline shows the call refused at once with no timeout wait. The reply says what it couldn't check.
+Ask **new** questions here. A question already answered in this chat is answered again from the conversation, with no backend call, so no fault shows. That is correct behaviour, and worth saying if it happens.
+1. Set **policy → down**. Ask *"What if I prepay ₹1,00,000 instead?"*. Clause PP-1 comes **from the last good copy**, kept from step 2. The card shows a ⚠ note and the source labelled *cached copy* with its time, and the reply says so. A partial answer, not an error. Only clauses fetched earlier have a copy: ask about closing the loan early, and the reply says the foreclosure clause couldn't be checked.
+2. Set **loans → down**. Ask *"And if I prepay ₹2,00,000?"*, then *"What about ₹75,000?"*. The reply says the loan system is unavailable. On the second question the breaker goes **open**, and the timeline shows the call refused at once with no timeout wait.
 3. **Reset all.** Set **serviceops → slow**, then confirm a new prepayment. The request is created, but its reply arrives after the timeout. The app **looks it up by its idempotency key instead of re-sending**: it is reported done, marked *reconciled* in the audit trail, and exists only once.
 4. If asked "what did the bench find?": the failure matrix in `latency.md`, including two breaker weaknesses I'd fix (findings 2 and 3).
 
