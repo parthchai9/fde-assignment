@@ -1,0 +1,9 @@
+[project]
+name = "voice-spike"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic>=1.17.0",
+    "pipecat-ai[anthropic,deepgram,runner,silero,webrtc]>=1.17.0",
+    "python-dotenv>=1.2.4",
+]

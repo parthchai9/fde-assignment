@@ -1,0 +1,22 @@
+{"ts": 1796074492.5792599, "kind": "breakdown", "llm": "scripted-mock", "lines": [" 0.327s  pipeline             [pipecat]", " 0.327s  TOTAL (from client connected)"]}
+{"ts": 1796074501.808245, "kind": "filler", "llm": "scripted-mock", "text": "Let me check your rate history."}
+{"ts": 1796074502.106304, "kind": "turn", "llm": "scripted-mock", "user_stop_to_bot_speech_ms": 3502}
+{"ts": 1796074502.1066592, "kind": "breakdown", "llm": "scripted-mock", "lines": [" 0.200s  endpointing wait     [config: VAD stop_secs]", " 0.261s  transcription        [DeepgramSTTService#0]", " 2.744s  turn detection       [config: user turn strategies]", " 0.297s  pipeline             [pipecat]", " 3.502s  TOTAL"]}
+{"ts": 1796074503.310085, "kind": "tool", "llm": "scripted-mock", "name": "get_rate_history", "seconds": 1.501}
+{"ts": 1796074503.310581, "kind": "tool", "llm": "scripted-mock", "name": "get_loan_summary", "seconds": 0.3}
+{"ts": 1796074511.571595, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 4}
+{"ts": 1796074513.996941, "kind": "tool", "llm": "scripted-mock", "name": "get_recent_payments", "seconds": 0.4}
+{"ts": 1796074514.8864992, "kind": "turn", "llm": "scripted-mock", "user_stop_to_bot_speech_ms": 1665}
+{"ts": 1796074514.887203, "kind": "breakdown", "llm": "scripted-mock", "lines": [" 0.200s  endpointing wait     [config: VAD stop_secs]", " 0.174s  transcription        [DeepgramSTTService#0]", " 0.002s  turn detection       [config: user turn strategies]", " 0.242s  sentence aggregation [config: text_aggregation_mode]", " 0.293s  speech synthesis     [DeepgramTTSService#0]", " 0.754s  pipeline             [pipecat]", " 1.665s  TOTAL"]}
+{"ts": 1796074554.711384, "kind": "tool", "llm": "scripted-mock", "name": "simulate_prepayment", "seconds": 0.0}
+{"ts": 1796074555.906538, "kind": "turn", "llm": "scripted-mock", "user_stop_to_bot_speech_ms": 1643}
+{"ts": 1796074555.907212, "kind": "breakdown", "llm": "scripted-mock", "lines": [" 0.200s  endpointing wait     [config: VAD stop_secs]", " 0.246s  transcription        [DeepgramSTTService#0]", " 0.004s  turn detection       [config: user turn strategies]", " 0.539s  sentence aggregation [config: text_aggregation_mode]", " 0.302s  speech synthesis     [DeepgramTTSService#0]", " 0.352s  pipeline             [pipecat]", " 1.643s  TOTAL"]}
+{"ts": 1796074558.478113, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 6}
+{"ts": 1796074558.626108, "kind": "tool", "llm": "scripted-mock", "name": "simulate_prepayment", "seconds": 0.0}
+{"ts": 1796074559.098515, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 8}
+{"ts": 1796074562.690132, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 3}
+{"ts": 1796074563.6673632, "kind": "tool", "llm": "scripted-mock", "name": "get_loan_summary", "seconds": 0.3}
+{"ts": 1796074565.831878, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 8}
+{"ts": 1796074566.277489, "kind": "tool", "llm": "scripted-mock", "name": "get_loan_summary", "seconds": 0.3}
+{"ts": 1796074566.6004128, "kind": "barge_in", "llm": "scripted-mock", "stop_ms": 8}
+{"ts": 1796074567.0471308, "kind": "tool", "llm": "scripted-mock", "name": "get_loan_summary", "seconds": 0.301}
