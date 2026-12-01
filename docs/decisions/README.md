@@ -12,3 +12,4 @@
 | 0009 | [Session state and scale](0009-session-state-and-scale.md) | accepted |
 | 0010 | [Observability and latency harness](0010-observability-and-harness.md) | accepted |
 | 0011 | [Testing and packaging](0011-testing-and-packaging.md) | accepted |
+| 0012 | [Production story](0012-production-story.md) | accepted |

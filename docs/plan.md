@@ -22,6 +22,6 @@ Deadline: TBD | Build phase: started (2026-12-01) | Build time budget: ~3 days (
 9. [x] Session/state handling and the 1k-concurrency path. See ADR-0009.
 10. [x] Observability and latency harness: traces, per-stage timings, bench and load test design. See ADR-0010.
 11. [x] Test and mock strategy, packaging and local run. See ADR-0011.
-12. Production story: what changes at scale, what was cut and why (written last, from ADRs)
+12. [x] Production story: what changes at scale, what was cut and why (written last, from ADRs). See ADR-0012.
 
 Removed from the original list: "compliance/guardrail placement" was merged into 8. "Agent logic and tool interfaces" was split into 5 and 6. "Per-customer configuration" became 7, since the assignment wants reuse across workflows rather than across customers.

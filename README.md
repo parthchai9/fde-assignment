@@ -1,5 +1,5 @@
 # FDE Take-Home — Blue Machines
-Status: depth phase. Two workflows run on one shared runtime, over text and live voice: home loans (three journeys, two confirmed actions) and credit cards (one journey, one confirmed action). Each is a workflow pack, a folder of config. Six mock backend systems sit behind them. The LLM is Google Gemini when `GEMINI_API_KEY` is set (free tier), and a scripted stand-in otherwise. Latency and failure measurements are in [docs/latency.md](docs/latency.md).
+Status: built and measured; write-up in [docs/architecture.md](docs/architecture.md). Two workflows run on one shared runtime, over text and live voice: home loans (three journeys, two confirmed actions) and credit cards (one journey, one confirmed action). Each is a workflow pack, a folder of config. Six mock backend systems sit behind them. The LLM is Google Gemini when `GEMINI_API_KEY` is set (free tier), and a scripted stand-in otherwise. Latency and failure measurements are in [docs/latency.md](docs/latency.md).
 
 ## Setup
 Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`). It installs Python 3.12 and all dependencies.
@@ -59,19 +59,21 @@ make voice-check  # headless voice run against a running app: synthesized speech
 ## Layout
 - `packs/`: one folder per workflow pack (`loans`, `cards`).
 - `src/servicing/packs/`: pack models, the loader with startup validation, and the eval runner.
-- `src/servicing/runtime/`: engine (tool loop), number-grounding check, LLM interface, scripted LLM, sessions, the action flow (confirmation, one-time code, audit).
+- `src/servicing/runtime/`: engine (tool loop), number-grounding check, LLM interface with the Gemini adapter and the scripted LLM, sessions, the action flow (confirmation, one-time code, audit).
+- `src/servicing/telemetry.py`: OpenTelemetry setup and the in-process span buffer behind the dev-panel timeline.
+- `src/servicing/assembly.py`: wires the runtime; shared by the app, tests and benches.
 - `src/servicing/tools/`: the shared tool catalog (typed tools with sourced results; figures come from `finance.py` and `statements.py`). Action specs in `tools/actions.py`.
 - `src/servicing/rules/`: policy rules as code (prepayment, foreclosure, bounce charges, fee waiver) and the rule-type registry; their values come from the packs' `rules.yaml` via the Policy system.
 - `src/servicing/gateway/`: the single path for backend calls, plus typed adapters.
 - `src/servicing/mocks/`: the mock backend systems as HTTP services with synthetic data, answering as of a fixed business date (1 December 2026): the five the assignment names (CRM, Loan Management, Payments, Policy Knowledge, Service Operations) plus Cards for the second workflow.
 - `src/servicing/voice/`: Pipecat voice pipeline, the bridge to the engine, echo guard, speech formatting.
 - `src/servicing/web/`: FastAPI app and the static UI (plain browser WebRTC for voice).
-- `bench/`: measurement and check scripts.
+- `bench/`: measurement and check scripts; `bench/results/` holds the result files that `docs/latency.md` is generated from.
 - `spikes/`: throwaway experiments, labelled as such.
 
 ## Architecture and decisions
-- [Architecture](docs/architecture.md)
-- [Decision log](docs/decisions/README.md)
+- [Architecture and write-up](docs/architecture.md): diagrams, key decisions, failure modes, latency summary, production path, what was cut
+- [Decision log](docs/decisions/README.md): ADRs 0001–0012
 
 ## Latency
 See [docs/latency.md](docs/latency.md).

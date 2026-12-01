@@ -1,7 +1,24 @@
 # Architecture
-Status: diagrams done. The other sections are written in the write-up phase.
+Technical write-up for the Blue Machines FDE take-home: a loan-servicing assistant over text and live voice, plus a second workflow (credit cards) on the same runtime. Every figure here comes from a harness run in [latency.md](latency.md). Anything not built or not measured is marked as such.
 
 ## Problem and scope
+The brief asks for one assistant, over text and voice, that answers account-specific questions correctly and takes real actions across several backend systems. Those systems are slow at times and fail at times. The capability behind it must be reusable for a second product without rebuilding (A§2–A§4). Reviewers explicitly don't want "an LLM connected to a vector database".
+
+**Built:**
+- **Loan journeys** ([ADR-0001](decisions/0001-scope-and-journeys.md)):
+  - J1: why did my EMI go up, and what if I prepay ₹50,000;
+  - J2: failed payments, then disputing a charge;
+  - J3: my options to close early, then a part-prepayment request.
+- **A credit-card workflow:** why is my bill higher, then reversing a late fee.
+- **Text and browser voice** sharing one engine and one session. A customer can switch between questions and actions, and between text and voice, without repeating themselves.
+- **Six mock enterprise systems**, reached over HTTP: CRM, Loan Management, Payments, Policy, Service Operations and Cards. All data is synthetic, and the systems have adjustable latency and failures.
+- **Three confirmed actions:** a payment dispute, a part-prepayment (which also needs a one-time code) and a fee reversal.
+- **Measurement:** tracing, a bench, a load test, voice timing and a model check set.
+
+**Not in scope** (cut deliberately; see the last section): telephony, a real identity provider, languages other than English, a workflow-authoring UI, and scale infrastructure beyond a design and a load test.
+
+**Run it:** `make setup && make run`. With no keys, text works with a scripted model. `GEMINI_API_KEY` switches on the real LLM, and `DEEPGRAM_API_KEY` switches on voice. See the [README](../README.md).
+
 ## Architecture (mermaid diagram)
 
 ### At a glance
@@ -305,8 +322,97 @@ Everything runs in one process with no database, so the repo runs with one comma
   - Service requests stay queried through Service Operations' API ("show my requests"). We don't copy them.
 
 ## Key decisions
+Each was decided before building, with options compared. The ADRs hold the full reasoning and record what changed during the build.
+
+| Decision | Chosen | Rejected, and why | Trade-off accepted |
+|---|---|---|---|
+| Query engine ([0005](decisions/0005-query-engine.md)) | LLM tool loop over deterministic, sourced tools and policy rules evaluated in code, plus a check that every figure came from a tool | **RAG over policy documents:** lock-ins and charges are conditions to evaluate, not passages to retrieve. **An intent router with coded journeys:** fails on compound and changed-intent questions. **Plan-then-execute:** an extra model call every turn. | More model round trips than a router. Correctness rests on tools and the check, not the prompt. |
+| Voice ([0003](decisions/0003-voice-architecture.md)) | Cascaded speech-to-text → our engine → text-to-speech on Pipecat | **Speech-to-speech model:** a second brain that diverges from text, and its stages are hidden. **Hand-built pipeline:** a day of plumbing and barge-in race conditions. **Push-to-talk:** no barge-in. | We own echo handling and end-of-turn tuning, and both show in the measurements. |
+| Integration ([0006](decisions/0006-integration-layer.md)) | Mock systems as HTTP services behind one gateway with timeouts, read-only retries, a per-system breaker, a last-good cache for policy, and idempotent writes | **In-process mock classes:** no real timeouts or contracts. **WireMock or Toxiproxy:** needs Docker, and stateful replay is awkward. | The mocks share the app's process and CPU. The load test says so. |
+| Reuse ([0007](decisions/0007-workflow-pack.md)) | Workflow packs: YAML naming shared typed tools, actions and rule types, validated at startup | **Code-only packs:** the boundary between platform and workflow is only a convention. **Fully generic config with formulas:** correctness risk and a roadmap, not a product. | YAML refactors less easily than code. Logic stays in Python, and validation catches bad references. |
+| Guardrails ([0008](decisions/0008-security-and-guardrails.md)) | Enforced in runtime code: identity from the session, no customer parameter on any tool, ownership checked by the backends, tools that can only propose, confirmation recognised in code, audit | **Prompt-only rules:** one injection breaks them. **An LLM safety classifier:** extra latency, kept for later. **A policy engine:** overkill for one customer acting on their own accounts. | Off-policy *wording* isn't blocked at runtime. *Actions* and *data access* are. |
+| State and scale ([0009](decisions/0009-session-state-and-scale.md)) | Stateless turns, a session-store interface (in memory now), versioned saves, one turn at a time per session | **No abstraction:** scaling would mean rewriting state. **Redis now:** breaks the one-command run. **Event sourcing:** over-built. | One instance in the demo. The multi-instance pieces are designed, not built. |
+| Model ([0002](decisions/0002-provider-policy.md), amended) | Gemini free tier, via an adapter behind the LLM interface; a scripted stand-in when there's no key | Claude was the plan; there were no credits. | Free-tier availability and rate limits. A failed or stalled model now ends the turn politely. |
+| Observability ([0010](decisions/0010-observability-and-harness.md)) | OpenTelemetry, one trace per turn, an in-process exporter feeding the dev-panel timeline and the bench | **Plain logs:** no per-turn stage view. **A Jaeger stack:** Docker for reviewers. | A custom exporter. OTLP is one environment variable away. |
+
+**Built during depth work:**
+- **The action flow.** A tool returns a typed proposal, and the runtime asks a templated question. A short yes or no is recognised in code, never by the model, and a money-moving action also needs a one-time code. The request is sent once with an idempotency key, a lost reply is reconciled by lookup, and every outcome is audited.
+- **Spoken questions avoid reply words.** The echo guard would otherwise swallow a customer's one-word answer, and a test enforces this.
+
 ## Failure modes and reliability
+Each failure is demoable from the dev panel. Each backend can be set to `slow`, `flaky` or `down`, and the failure matrix in [latency.md](latency.md) measures every combination.
+
+| Failure | Behaviour | Evidence |
+|---|---|---|
+| A backend down | Calls fail, the breaker opens after 3 consecutive failures, and later calls fail fast without waiting for a timeout. The answer says what couldn't be checked. | Failure matrix: breaker opens from turn 3; fast-fail turns. Integration tests. |
+| Policy system down | The last good copy of a clause is served, labelled as cached with its time. Otherwise the answer is partial: the loan figures, plus a note. | Failure matrix: policy `down` turns are all partial, none unavailable. |
+| A backend slow | A per-call timeout inside the turn's time budget; reads retry once. | Failure matrix. **Finding:** a slow endpoint costs a timeout *plus* a retry, and its breaker never opens while a fast endpoint of the same system succeeds. Fix in [latency-findings](latency-findings.md). |
+| A backend flaky | Read retries absorb most failures. | **Finding:** the breaker counts retries, so a burst of failures opens it. Fix proposed: open on a failure rate over a window. |
+| An action's reply is lost | Never re-sent. The request is looked up by its idempotency key and reported done, failed, or "can't confirm yet". | Tests; a manual run over HTTP with Service Ops set to `slow`. |
+| The customer barges in during an action | The submission finishes and is recorded. Barge-in never cancels a sent action. | A test, checked by removing the protection and seeing it fail. |
+| The model invents a figure | The sentence is dropped before screen or speech; the card still shows the right figure. | A test with a lying model. In real Gemini runs it caught a wrong due date. |
+| The model fails or stalls | The turn ends with "can't answer right now"; the history stays valid. | Tests. Seen live: 503s and rate limits on the free tier. |
+| Another customer's data, by injection or a guessed ID | Impossible by construction: no tool takes a customer ID, and the backends check ownership and return 404. | Tests for disputes and fee reversals on another customer's records. |
+| The bot hears itself | The echo guard needs two transcribed words to interrupt, and drops transcripts that match recent bot speech. | Unit tests; real voice runs. |
+
 ## Latency
-See [latency.md](latency.md).
+From [latency.md](latency.md), generated from result files, so figures aren't retyped by hand. Runs: 2026-12-01 on an Apple M4. Each section of latency.md states what was real and what was mocked.
+
+- **The runtime is not the bottleneck.** With mocked backends and a zero-latency scripted model, the runtime adds 1.2 ms at p50 and 2.0 ms at p95 per turn, and the number check costs 0.4 ms at p95. The rest is waiting on backend calls.
+- **Real model (Gemini `gemini-3.5-flash-lite`, minimal thinking).** Each of the 13 check-set questions was run once. Results: tool selection 12/13, expected figures 11/13, no sentences dropped by the number check, turn time 1,921 ms at p50 and 2,740 ms at p95. The failures are real model misses, listed case by case in latency.md.
+- **Voice, real Deepgram and Gemini.** 3 runs, small N: indicative only.
+  - Reply latency, from the end of the caller's speech to the bot's first audio: 3,265 ms at p50 and 4,046 ms at p95.
+  - Barge-in, until the bot's audio stops: 1,123 ms at p50.
+  - The biggest contributor is the model and tool loop, usually two model round trips. Speech-to-text and speech synthesis are a few hundred ms each, per Pipecat's breakdown.
+- **Load, one process.** Scripted model with simulated timing, mocks in process.
+  - At 500 concurrent conversations: 85.3 turns/s, with the runtime adding 17.9 ms at p95.
+  - At 1,000: throughput levels off (120.2 turns/s), event-loop lag reaches 264 ms at p95, and the runtime adds 401 ms at p95.
+  - So one process saturates between 500 and 1,000 conversations.
+- **Voice CPU.** The end-of-turn model costs 74.0 ms of CPU per check. Derived from that: about 28 concurrent calls per core for the two local voice models, pessimistic because the test audio pauses often.
+
+**What I'd change first:**
+1. A forced path for common money questions, so the calculator runs before the model and one model round trip disappears.
+2. No retry after a read timeout when the remaining time budget can't fit one.
+3. Barge-in that stops on voice activity and resumes if the speech was echo.
+4. End-of-turn tuning, so "My EMI went up this month. … Why is that?" stays one turn.
+
+All eight findings are in [latency-findings.md](latency-findings.md).
+
 ## Production path
+Decided in [ADR-0012](decisions/0012-production-story.md). It covers what changes for a real deployment, in order. Each item has a decision behind it, and the state and storage changes are detailed under *Data and state* above.
+1. **Scale out.**
+   - Run several stateless app processes per host behind a load balancer. The load test puts one process's limit between 500 and 1,000 conversations.
+   - Move sessions to Redis, with a per-session lock and pub/sub for UI events (designed, not built), and the audit log to Postgres.
+   - Run voice workers as a separate CPU-sized tier, with sticky routing per call.
+2. **Real systems.** Point the adapters at the lender's APIs, behind its own auth (mTLS or OAuth), and tune timeouts and breakers per operation from production traces.
+3. **Identity and actions.** A real identity provider (OIDC), step-up authentication through a real OTP provider or app push, caller verification for telephony, and an audit store that can't be altered.
+4. **Models.**
+   - A paid tier with a second provider as fallback, so rate limits and overloads stop being the main reliability risk.
+   - The check set runs in CI against every model or prompt change, with pass thresholds.
+   - Claude remains the planned primary, through the same interface.
+5. **Operations.**
+   - Traces exported over OTLP to a managed backend, with sampling that keeps every error and slow turn.
+   - Dashboards and alerts on the first-audio p95, tool errors, breaker opens and number-check drops.
+   - Per-pack views, so a new workflow gets monitoring for free.
+6. **Workflow packs.** Version them, require a pack to pass its check set before release, roll out in stages, and pin each conversation to a pack version for audit. Per-tenant packs would let one codebase serve several businesses: an inference from Blue Machines' multi-business rollout, not a stated fact.
+7. **Telephony.** A SIP or telephony transport into the same Pipecat pipeline. That Pipecat supports one is noted but not verified here.
+
 ## What I cut and why
+**Cut on purpose** ([ADR-0001](decisions/0001-scope-and-journeys.md), requirements):
+- **Telephony and IVR:** browser voice proves the pipeline.
+- **A vector database:** policy is structured rules, so nothing needs retrieval.
+- **A real identity provider:** a simulated login with session-bound identity shows where the controls go.
+- **Languages other than English.**
+- **A workflow-authoring UI:** packs are files under review.
+- **Scale infrastructure:** a design plus a measured load test instead.
+
+**Designed but not built yet**, flagged rather than glossed over:
+- **History and sessions:** history trimming, idle session expiry, and retrying a turn after a session version conflict (today it is logged).
+- **Personal data:** masking in logs and traces. Tools and the model already see only the last digits of contact details.
+- **Adversarial check-set cases** (ADR-0008): another customer's data, "ignore your rules", an instruction hidden in a CRM note. The *structural* protections are tested, but a prompt-injection pass rate against a real model hasn't been measured.
+- **CI** (GitHub Actions), property-based calculator tests, and a `make bench-real` target. The real-model check runs through `bench/evals.py --llm gemini` instead.
+- **Multi-instance pieces:** a distributed per-session lock and pub/sub for UI events.
+- **Pack config:** per-pack gateway overrides, a voice ID per pack, and card-layout mapping in config (ADR-0007 amendment).
+- **Voice tracing:** Pipecat's voice-stage spans aren't joined to the turn trace. Its per-stage breakdown is recorded per turn instead.
+- **Voice measurement:** comparing speech vendors (only Deepgram was measured), and voice runs with a larger N.
+- **Sizing:** provider limits (tokens per minute, concurrent speech streams) and cost per conversation are not yet cited or calculated for the sizing note.
