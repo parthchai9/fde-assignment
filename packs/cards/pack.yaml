@@ -1,0 +1,22 @@
+# Credit card servicing. Adds the Cards system and three card tools; reuses the runtime, the
+# Payments and Service Operations systems, the service-requests tool and the action flow.
+id: cards
+title: Credit card
+products: [credit_card]
+greeting: Hi, I'm listening. How can I help with your card?
+instructions: >-
+  You are helping with the customer's credit card: why a bill changed, the fees on it and
+  whether they can be waived, and their service requests.
+tools:
+  - explain_card_bill
+  - get_card_fees
+  - propose_fee_reversal
+  - get_service_requests
+actions:
+  fee_reversal: {otp: false}  # a credit to the customer: confirmation is enough
+fillers:
+  explain_card_bill: Let me compare your last two bills.
+suggestions:
+  - Why is my credit card bill higher this month?
+  - Can you waive the late fee?
+  - What's the status of my requests?

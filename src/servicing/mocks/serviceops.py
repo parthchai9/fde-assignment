@@ -1,5 +1,5 @@
-"""Mock Service Operations: where customer requests (disputes, prepayments) are raised.
-Shared by every workflow.
+"""Mock Service Operations: where customer requests (disputes, prepayments, fee reversals) are raised.
+Shared by the loans and cards workflows.
 
 Writes are idempotent: the caller sends an Idempotency-Key, and replaying a key returns the
 original request instead of creating another (ADR-0006). Requests can be looked up by key, so
@@ -23,12 +23,13 @@ SYSTEM = "serviceops"
 # committing, which is how the demo shows a lost reply being reconciled.
 LATENCY = {"create": 0.6, "lookup": 0.1, "list": 0.15}
 DISPUTE_SLA_WORKING_DAYS = 7
+REVERSAL_CREDIT_WORKING_DAYS = 3
 # One open request per disputed item: the param that identifies the item, per request type.
-UNIQUE_OPEN = {"payment_dispute": "payment_id"}
+UNIQUE_OPEN = {"payment_dispute": "payment_id", "fee_reversal": "fee_id"}
 
 
 class NewRequest(BaseModel):
-    type: Literal["payment_dispute", "part_prepayment"]
+    type: Literal["payment_dispute", "part_prepayment", "fee_reversal"]
     account_id: str
     params: dict[str, Any]
 
@@ -36,6 +37,8 @@ class NewRequest(BaseModel):
 def _outcome(type_: str) -> tuple[str, dict]:
     if type_ == "payment_dispute":
         return "open", {"respond_by": add_working_days(BUSINESS_DATE, DISPUTE_SLA_WORKING_DAYS).isoformat()}
+    if type_ == "fee_reversal":
+        return "approved", {"credit_on": add_working_days(BUSINESS_DATE, REVERSAL_CREDIT_WORKING_DAYS).isoformat()}
     return "scheduled", {"debit_on": (BUSINESS_DATE + timedelta(days=2)).isoformat()}
 
 
@@ -66,7 +69,8 @@ def create_app(faults: FaultInjector) -> FastAPI:
                     and r["params"].get(item) == body.params.get(item)
                     and r["status"] in ("open", "approved")
                 ):
-                    raise HTTPException(409, f"dispute {r['request_id']} is already open for this item")
+                    noun = "dispute" if body.type == "payment_dispute" else "reversal"
+                    raise HTTPException(409, f"{noun} {r['request_id']} is already open for this item")
 
         request_id = f"SR-{10001 + len(requests)}"
         status, details = _outcome(body.type)

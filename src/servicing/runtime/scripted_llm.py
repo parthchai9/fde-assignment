@@ -62,6 +62,21 @@ def _disputable_payment(messages: Iterable[Message]) -> str | None:
     return None
 
 
+def _waivable_fee(messages: Iterable[Message]) -> str | None:
+    """The most recent fee that get_card_fees judged waivable and not yet requested."""
+    for m in reversed(list(messages)):
+        if isinstance(m, ToolResultMsg) and m.name == "get_card_fees" and m.result.status != ToolStatus.UNAVAILABLE:
+            return next(
+                (
+                    f["fee_id"]
+                    for f in m.result.data["fees"]
+                    if f["verdict"] == "waivable" and not f["reversal_requested"]
+                ),
+                None,
+            )
+    return None
+
+
 def _last_args(messages: Sequence[Message], tool: str) -> dict | None:
     return next((m.args for m in reversed(messages) if isinstance(m, ToolResultMsg) and m.name == tool), None)
 
@@ -75,7 +90,11 @@ _UNAVAILABLE = {
     "get_service_requests": "your service requests",
     "propose_payment_dispute": "what I need to raise that dispute",
     "propose_part_prepayment": "what I need to set up that prepayment",
+    "explain_card_bill": "your card statements",
+    "get_card_fees": "your card fees",
+    "propose_fee_reversal": "what I need to request that reversal",
 }
+_STATUS = re.compile(r"\bstatus\b|go(ne)? through|my requests?\b|\btrack|\bticket")
 
 
 class ScriptedLLM:
@@ -93,7 +112,9 @@ class ScriptedLLM:
         done = {m.name: m for m in history[turn_start + 1 :] if isinstance(m, ToolResultMsg)}
         available = {t.name for t in tools}
 
-        plan, ask = self._plan(user_text, history[:turn_start], done)
+        # Like a real model, it can only use the tools offered: the session's pack decides which.
+        planner = self._plan_cards if "explain_card_bill" in available else self._plan
+        plan, ask = planner(user_text, history[:turn_start], done)
         plan = [(name, args) for name, args in plan if name in available]
         missing = [(name, args) for name, args in plan if name not in done]
         if missing:
@@ -104,7 +125,10 @@ class ScriptedLLM:
             ask
             or " ".join(self._compose(name, done[name]) for name, _ in plan)
             or (
-                "I can explain changes to your EMI, simulate or make a prepayment, check failed payments "
+                "I can explain why your bill changed, check your card fees and request a waiver, or check your "
+                "requests. What would you like to do?"
+                if planner == self._plan_cards
+                else "I can explain changes to your EMI, simulate or make a prepayment, check failed payments "
                 "and dispute charges, or go through your options to close the loan. What would you like to do?"
             )
         )
@@ -125,7 +149,7 @@ class ScriptedLLM:
             r"option|forecl|pre-?clos|close (my |the )?loan|pay (it |the loan |my loan )?off|without (a |any )?penalty",
             t,
         )
-        status = re.search(r"\bstatus\b|go(ne)? through|my requests?\b|\btrack|\bticket", t)
+        status = _STATUS.search(t)
         request = re.search(
             r"\b(go ahead|proceed|submit|place|book|start|make|raise)\b[^.?!]{0,40}pre-?pay"
             r"|pre-?pay\w*[^.?!]{0,20}\brequest\b",
@@ -170,6 +194,25 @@ class ScriptedLLM:
 
         if not plan and re.search(r"\bemi\b|loan|outstanding|balance|due|tenure|interest rate", t):
             plan.append(("get_loan_summary", {}))
+        return plan, None
+
+    def _plan_cards(
+        self, t: str, earlier: Sequence[Message], done: dict[str, ToolResultMsg]
+    ) -> tuple[list[tuple[str, dict]], str | None]:
+        plan: list[tuple[str, dict]] = []
+        if _STATUS.search(t):
+            plan.append(("get_service_requests", {}))
+        if re.search(r"waive|revers|refund|remove|disput|take off", t):
+            fee_id = _waivable_fee(earlier)
+            if fee_id is None:  # check the fees first; the reversal follows in the next round
+                plan.append(("get_card_fees", {}))
+                fee_id = _waivable_fee(done.values())
+            if fee_id:
+                plan.append(("propose_fee_reversal", {"fee_id": fee_id}))
+        elif re.search(r"\bfees?\b|charges", t):
+            plan.append(("get_card_fees", {}))
+        if not plan and re.search(r"bill|statement|higher|more|increase|went up|why", t):
+            plan.append(("explain_card_bill", {}))
         return plan, None
 
     @staticmethod
@@ -224,15 +267,30 @@ class ScriptedLLM:
         if name == "get_prepayment_options":
             return _compose_options(d)
         if name == "get_service_requests":
-            labels = {"payment_dispute": "a charge dispute", "part_prepayment": "a part-prepayment"}
+            labels = {
+                "payment_dispute": "a charge dispute",
+                "part_prepayment": "a part-prepayment",
+                "fee_reversal": "a fee reversal",
+            }
             if not d["requests"]:
                 return "You have no service requests yet."
             items = [f"{r['request_id']}, {labels.get(r['type'], r['type'])}, is {r['status']}" for r in d["requests"]]
             return "Your requests: " + "; ".join(items) + "."
-        if name in ("propose_payment_dispute", "propose_part_prepayment"):
+        if name in ("propose_payment_dispute", "propose_part_prepayment", "propose_fee_reversal"):
             # Reached only when nothing was proposed: an approved proposal ends the turn with its own question.
-            what = "raise that dispute" if name == "propose_payment_dispute" else "place that prepayment"
-            return f"I can't {what}: {d['reason']}."
+            what = {
+                "propose_payment_dispute": "raise that dispute",
+                "propose_part_prepayment": "place that prepayment",
+                "propose_fee_reversal": "request that reversal",
+            }[name]
+            reply = f"I can't {what}: {d['reason']}."
+            if d.get("eligible_again"):
+                reply += f" You can ask again from {format_date(d['eligible_again'])}."
+            return reply
+        if name == "explain_card_bill":
+            return _compose_bill(d)
+        if name == "get_card_fees":
+            return _compose_fees(d)
         if name == "get_loan_summary":
             return (
                 f"Your loan {d['loan_id']} has {format_inr(d['outstanding_principal'])} outstanding at "
@@ -312,4 +370,62 @@ def _compose_options(d: dict) -> str:
         f"Paying it off today would take {format_inr(fc['total'])}: {', '.join(pieces[:-1])} and {pieces[-1]}. "
         f"That quote is valid until {format_date(fc['valid_until'])}."
     )
+    return " ".join(parts)
+
+
+_CHARGE_NAMES = {"fees": "a {} late payment fee", "interest": "{} of finance charges", "taxes": "{} GST on them"}
+
+
+def _compose_bill(d: dict) -> str:
+    cur, prev, change = d["current"], d["previous"], d["change"]
+    total, before = format_inr(cur["total"]), format_inr(prev["total"])
+    if change > 0:
+        parts = [f"Your bill of {format_date(cur['statement_date'])} is {total}, {format_inr(change)} more than the "
+                 f"previous {before}."]  # fmt: skip
+    else:
+        parts = [f"Your bill of {format_date(cur['statement_date'])} is {total}, {format_inr(-change)} less than the "
+                 f"previous {before}."]  # fmt: skip
+    purchases = next(c for c in d["categories"] if c["category"] == "purchases")
+    direction = "up" if purchases["change"] > 0 else "down"
+    parts.append(
+        f"Purchases are {direction} {format_inr(abs(purchases['change']))}, at {format_inr(purchases['current'])}."
+    )
+    charges = [_CHARGE_NAMES[c["category"]].format(format_inr(c["amount"])) for c in d["new_charges"]]
+    if charges:
+        listed = ", ".join(charges[:-1]) + (" and " if len(charges) > 1 else "") + charges[-1]
+        late = d["previous_bill_late"]
+        if late:
+            parts.append(
+                f"There are also new charges because your previous bill, due {format_date(late['due_date'])}, was "
+                f"paid on {format_date(late['paid_on'])}: {listed}."
+            )
+        else:
+            parts.append(f"There are also new charges: {listed}.")
+        parts.append("I can check whether the late payment fee can be waived.")
+    return " ".join(parts)
+
+
+def _compose_fees(d: dict) -> str:
+    fees = d["fees"]
+    if not fees:
+        return "You have no card fees in the last year."
+    parts = []
+    for f in fees:
+        what = f"The {format_inr(f['amount'])} {f['description'].lower()} charged on {format_date(f['charged_on'])}"
+        if f["reversal_requested"]:
+            parts.append(f"{what} already has reversal {f['reversal_requested']} requested.")
+        elif f["verdict"] == "waivable":
+            parts.append(
+                f"{what} can be waived under clause {d['clause_id']}: {f['verdict_reason']}. I can request the "
+                f"reversal of it and the {format_inr(f['gst'])} GST."
+            )
+        elif f["verdict"] == "already_waived":
+            parts.append(f"{what} was already reversed.")
+        elif f["verdict"] is None:
+            parts.append(f"{what}: I couldn't check it against the waiver policy just now.")
+        else:
+            reply = f"{what} can't be waived under clause {d['clause_id']}: {f['verdict_reason']}."
+            if f["eligible_again"]:
+                reply += f" A waiver is possible again from {format_date(f['eligible_again'])}."
+            parts.append(reply)
     return " ".join(parts)

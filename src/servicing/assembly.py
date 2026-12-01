@@ -9,13 +9,14 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from servicing.gateway.adapters.cards import CardsAdapter
 from servicing.gateway.adapters.crm import CrmAdapter
 from servicing.gateway.adapters.loans import LoansAdapter
 from servicing.gateway.adapters.payments import PaymentsAdapter
 from servicing.gateway.adapters.policy import PolicyAdapter
 from servicing.gateway.adapters.serviceops import ServiceOpsAdapter
 from servicing.gateway.core import CallContext, Gateway
-from servicing.mocks import crm, loans, payments, policy, serviceops
+from servicing.mocks import cards, crm, loans, payments, policy, serviceops
 from servicing.mocks.faults import FaultInjector
 from servicing.packs.model import Pack
 from servicing.runtime.actions import ActionFlow
@@ -31,11 +32,12 @@ ADAPTERS = {
     "payments": PaymentsAdapter,
     "policy": PolicyAdapter,
     "serviceops": ServiceOpsAdapter,
+    "cards": CardsAdapter,
 }
 
 
 def mock_apps(faults: FaultInjector, packs: Mapping[str, Pack]) -> dict[str, FastAPI]:
-    apps = {m.SYSTEM: m.create_app(faults) for m in (crm, loans, payments, serviceops)}
+    apps = {m.SYSTEM: m.create_app(faults) for m in (crm, loans, payments, serviceops, cards)}
     # The Policy system serves the clauses the packs author in rules.yaml.
     apps[policy.SYSTEM] = policy.create_app(faults, [c for p in packs.values() for c in p.clauses])
     return apps

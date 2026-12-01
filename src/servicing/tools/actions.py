@@ -33,6 +33,13 @@ def _prepayment_done(p: Proposal, r: ServiceRequest) -> str:
     )
 
 
+def _reversal_done(p: Proposal, r: ServiceRequest) -> str:
+    return (
+        f"Done. Reversal {r.request_id} is approved: {format_inr(p.params['total'])} will be credited to your card "
+        f"ending {p.params['card_last4']} by {format_date(r.details['credit_on'])}."
+    )
+
+
 ACTIONS: dict[str, ActionSpec] = {
     spec.name: spec
     for spec in (
@@ -40,5 +47,6 @@ ACTIONS: dict[str, ActionSpec] = {
         ActionSpec(
             "part_prepayment", "part-prepayment request", submit=submit_to_service_ops, done_text=_prepayment_done
         ),
+        ActionSpec("fee_reversal", "fee reversal", submit=submit_to_service_ops, done_text=_reversal_done),
     )
 }

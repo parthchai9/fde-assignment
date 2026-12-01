@@ -1,0 +1,12 @@
+# Policy clauses for credit cards. Synthetic: made up for the demo, not real regulation.
+synthetic: true
+clauses:
+  - id: LF-1
+    rule: fee_waiver
+    title: Late payment fee waiver
+    text: >-
+      A late payment fee, with the GST on it, can be reversed as a goodwill waiver once in any
+      12 months, if the bill was paid within 7 days after its due date.
+    params: {fee_types: [late_payment_fee], period_months: 12, max_days_late: 7}
+    effective_from: 2025-01-01
+    version: "1"

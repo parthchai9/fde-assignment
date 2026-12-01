@@ -60,6 +60,7 @@ def test_dev_panel_injects_a_fault_and_the_answer_degrades(settings):
             "payments": "normal",
             "policy": "down",
             "serviceops": "normal",
+            "cards": "normal",
         }
         assert any(c["system"] == "policy" and c["outcome"] == "http_503" for c in state["calls"])
         assert client.post("/api/dev/faults/reset").json()["faults"]["policy"] == "normal"
@@ -104,11 +105,20 @@ def test_actions_over_websocket_with_buttons_and_one_time_code(settings):
         ]
 
 
-def test_login_returns_the_customers_pack(settings):
+def test_login_offers_the_customers_products_and_switching_changes_the_workflow(settings):
     with TestClient(create_app(settings)) as client:
         login = client.post("/api/login", json={"customer_id": "C001"}).json()
-        assert login["pack"]["id"] == "loans" and [p["id"] for p in login["packs"]] == ["loans"]
+        assert login["pack"]["id"] == "loans"  # the CRM lists the home loan first
+        assert [p["id"] for p in login["packs"]] == ["loans", "cards"]
         assert login["pack"]["suggestions"]
+
+        with client.websocket_connect("/ws/chat") as ws:
+            assert client.post("/api/pack", json={"pack_id": "cards"}).json()["pack"]["id"] == "cards"
+            assert ws.receive_json() == {"type": "pack_switched", "pack_id": "cards"}
+            ws.send_json({"text": "Why is my credit card bill higher this month?"})
+            events = receive_turn(ws)
+
+        assert [e["name"] for e in events if e["type"] == "tool_finished"] == ["explain_card_bill"]
         assert client.post("/api/pack", json={"pack_id": "insurance"}).status_code == 400
 
 
@@ -116,4 +126,4 @@ def test_crm_down_at_login_still_signs_in(settings):
     with TestClient(create_app(settings)) as client:
         client.put("/api/dev/faults/crm", json={"profile": "down"})
         login = client.post("/api/login", json={"customer_id": "C002"})
-        assert login.status_code == 200 and [p["id"] for p in login.json()["packs"]] == ["loans"]
+        assert login.status_code == 200 and len(login.json()["packs"]) == 2

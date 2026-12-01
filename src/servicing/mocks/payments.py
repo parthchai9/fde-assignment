@@ -1,5 +1,5 @@
-"""Mock Payments system: payments due on each account, failures and bounce charges (synthetic).
-Keyed by account, not loan, so any workflow can use it.
+"""Mock Payments system: payments due on each account (loan EMIs, card bills), failures and
+bounce charges (synthetic). Shared by the loans and cards workflows.
 
 EMI amounts are the loan's EMI for each rate period, so they match the Loan Management mock.
 """
@@ -64,11 +64,16 @@ _PAYMENTS: dict[str, list[dict]] = {
         ),
         _ok("PMT-7477", "HL-20931", "2026-10-05", _EMI_C001_OLD),
         _ok("PMT-7550", "HL-20931", "2026-11-05", _EMI_C001_NEW),
+        # Card bills: the October bill was paid two days after its due date.
+        _ok("PMT-9204", "CC-4417", "2026-10-04", 18_240.00),
+        _ok("PMT-9318", "CC-4417", "2026-11-04", 21_684.00, paid_on="2026-11-06"),
     ],
     "C002": [
         _ok("PMT-8811", "HL-31877", "2026-09-10", _EMI_C002),
         _ok("PMT-8890", "HL-31877", "2026-10-10", _EMI_C002),
         _ok("PMT-8964", "HL-31877", "2026-11-10", _EMI_C002),
+        _ok("PMT-9871", "CC-5208", "2026-10-08", 9_420.00),
+        _ok("PMT-9935", "CC-5208", "2026-11-08", 12_655.00, paid_on="2026-11-10"),
     ],
 }
 

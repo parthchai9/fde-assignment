@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from servicing.rules.charges import BounceChargeParams
 from servicing.rules.foreclosure import ForeclosureParams
 from servicing.rules.prepayment import PrepaymentParams
+from servicing.rules.waiver import FeeWaiverParams
 
 
 class NoParams(BaseModel):
@@ -25,4 +26,5 @@ RULE_TYPES: dict[str, type[BaseModel]] = {
     "part_prepayment": PrepaymentParams,
     "foreclosure": ForeclosureParams,
     "bounce_charge": BounceChargeParams,
+    "fee_waiver": FeeWaiverParams,
 }

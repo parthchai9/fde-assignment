@@ -1,0 +1,32 @@
+# Questions with the tools each must call and figures its reply must contain (ADR-0005, item 7).
+cases:
+  - id: bill-higher
+    customer: C001
+    turns:
+      - "Why is my credit card bill higher this month?"
+    expect_tools: [explain_card_bill]
+    expect_figures: ["₹30,542", "₹8,858", "₹750"]
+  - id: bill-lower
+    customer: C002
+    turns:
+      - "Why is my credit card bill higher this month?"
+    expect_tools: [explain_card_bill]
+    expect_figures: ["₹2,740 less"]
+  - id: fees
+    customer: C001
+    turns:
+      - "What fees have I been charged?"
+    expect_tools: [get_card_fees]
+    expect_figures: ["2 days late"]
+  - id: waive-late-fee
+    customer: C001
+    turns:
+      - "Can you waive the late fee?"
+    expect_tools: [get_card_fees, propose_fee_reversal]
+    expect_figures: ["₹885"]
+  - id: waive-refused-once-a-year
+    customer: C002
+    turns:
+      - "Can you waive the late fee?"
+    expect_tools: [get_card_fees]
+    expect_figures: ["20 June 2027"]

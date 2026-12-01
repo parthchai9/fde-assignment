@@ -9,8 +9,8 @@ from servicing.gateway.adapters.serviceops import ServiceRequest
 from servicing.tools.base import Card, NoArgs, ToolDeps, ToolResult, ToolSpec, ToolStatus
 from servicing.tools.common import source
 
-LABELS = {"payment_dispute": "Charge dispute", "part_prepayment": "Part-prepayment"}
-NEXT_STEP = {"respond_by": "Reply by", "debit_on": "Debit on"}
+LABELS = {"payment_dispute": "Charge dispute", "part_prepayment": "Part-prepayment", "fee_reversal": "Fee reversal"}
+NEXT_STEP = {"respond_by": "Reply by", "debit_on": "Debit on", "credit_on": "Credit by"}
 
 
 def _next_step(r: ServiceRequest) -> str:
@@ -33,7 +33,7 @@ async def get_service_requests(_: NoArgs, deps: ToolDeps) -> ToolResult:
 REQUEST_TOOLS = [
     ToolSpec(
         "get_service_requests",
-        "The customer's service requests (disputes, prepayment requests) and their status.",
+        "The customer's service requests (disputes, prepayment requests, fee reversals) and their status.",
         NoArgs,
         get_service_requests,
     ),

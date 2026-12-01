@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from servicing.gateway.adapters.cards import CardsAdapter
 from servicing.gateway.adapters.crm import CrmAdapter
 from servicing.gateway.adapters.loans import LoansAdapter
 from servicing.gateway.adapters.payments import PaymentsAdapter
@@ -101,6 +102,7 @@ class ToolDeps:
     crm: CrmAdapter
     payments: PaymentsAdapter
     serviceops: ServiceOpsAdapter
+    cards: CardsAdapter
 
 
 ToolFn = Callable[[Any, ToolDeps], Awaitable[ToolResult]]

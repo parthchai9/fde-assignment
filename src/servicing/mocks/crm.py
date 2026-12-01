@@ -25,6 +25,7 @@ _CUSTOMERS: dict[str, dict] = {
         "preferred_language": "en",
         "products": [
             {"type": "home_loan", "account_id": "HL-20931"},
+            {"type": "credit_card", "account_id": "CC-4417"},
         ],
     },
     "C002": {
@@ -36,6 +37,7 @@ _CUSTOMERS: dict[str, dict] = {
         "preferred_language": "en",
         "products": [
             {"type": "home_loan", "account_id": "HL-31877"},
+            {"type": "credit_card", "account_id": "CC-5208"},
         ],
     },
 }
