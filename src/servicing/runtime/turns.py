@@ -15,6 +15,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from typing import Any, Literal
 
+from servicing.gateway.core import CallContext
 from servicing.runtime.engine import Engine, EngineEvent
 from servicing.runtime.session import SessionStore, VersionConflict
 from servicing.tools.base import ToolDeps
@@ -54,13 +55,17 @@ class TurnRunner:
         self,
         store: SessionStore,
         engine: Engine,
-        deps_for: Callable[[str], ToolDeps],
+        deps_for: Callable[[CallContext], ToolDeps],
         events: SessionEvents,
+        budgets_s: dict[Channel, float] | None = None,
     ):
         self._store = store
         self._engine = engine
         self._deps_for = deps_for
         self._events = events
+        # Time budget per turn: every backend call is capped by what's left (ADR-0006). Voice is
+        # tighter because silence is worse on a call. Config, to be tuned with the bench.
+        self._budgets_s = budgets_s or {"text": 10.0, "voice": 6.0}
         # Per-session lock: one turn at a time. In-process only; a shared lock is the
         # multi-instance version (ADR-0009). Entries are not yet expired with sessions.
         self._locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -77,7 +82,8 @@ class TurnRunner:
             )
             interrupted = False
             try:
-                async for ev in self._engine.respond(session, text, self._deps_for(session.customer_id)):
+                ctx = CallContext.with_budget(session.customer_id, self._budgets_s[channel])
+                async for ev in self._engine.respond(session, text, self._deps_for(ctx)):
                     self._events.publish(session_id, ev.model_dump(mode="json"))
                     yield ev
             except asyncio.CancelledError:

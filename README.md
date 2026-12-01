@@ -22,6 +22,8 @@ Sign in as a synthetic customer and ask, for example: *"My EMI went up this mont
 | `DEEPGRAM_API_KEY` | No mic button | **Voice**: click 🎙, allow the mic, talk. Interrupt the bot any time. Transcripts and cards appear in the chat |
 | `ANTHROPIC_API_KEY` | Scripted replies | Claude (wired in a later phase) |
 
+**Failure on cue.** Open **Dev panel** (top right) to switch any backend system to `slow`, `flaky` or `down`. Answers degrade honestly: partial results, cached policy clauses labelled as cached, a breaker that opens after repeated failures and then fails fast. The panel shows breaker states and every backend call with its attempt and outcome.
+
 Voice works best in Chrome. Use headphones or speakers. An echo guard stops the bot from hearing itself.
 
 ## Test

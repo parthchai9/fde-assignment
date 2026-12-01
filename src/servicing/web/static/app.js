@@ -31,8 +31,13 @@ function renderCard(ev) {
     card.appendChild(el("p", {}, `Couldn't load ${ev.name.replaceAll("_", " ")}: ${ev.error ?? "unavailable"}`));
     return card;
   }
-  if (!ev.card) return null;
-  card.appendChild(el("h3", {}, ev.card.title));
+  if (!ev.card && !ev.notes.length) return null;
+  if (ev.status === "degraded") card.classList.add("degraded");
+  if (ev.card) card.appendChild(el("h3", {}, ev.card.title));
+  if (!ev.card) {
+    ev.notes.forEach((n) => card.appendChild(el("div", { class: "notes" }, `⚠ ${n}`)));
+    return card;
+  }
   const table = el("table", { class: ev.card.kind });
   if (ev.card.columns.length) {
     const head = el("tr");
@@ -45,9 +50,15 @@ function renderCard(ev) {
     table.appendChild(tr);
   });
   card.appendChild(table);
+  ev.notes.forEach((n) => card.appendChild(el("div", { class: "notes" }, `⚠ ${n}`)));
   if (ev.sources.length) {
-    const src = ev.sources.map((s) => `${s.system}: ${s.record}`).join(" · ");
-    card.appendChild(el("div", { class: "sources" }, `Source — ${src}`));
+    const src = el("div", { class: "sources" }, "Source — ");
+    ev.sources.forEach((s, i) => {
+      if (i) src.appendChild(document.createTextNode(" · "));
+      const label = `${s.system}: ${s.record}${s.stale ? ` (cached copy from ${s.as_of})` : ""}`;
+      src.appendChild(el("span", s.stale ? { class: "stale" } : {}, label));
+    });
+    card.appendChild(src);
   }
   return card;
 }
@@ -176,6 +187,64 @@ function stopVoice() {
   setVoiceStatus("");
 }
 
+// --- dev panel: fault injection and live backend state (local demo only) ---
+
+const PROFILES = ["normal", "slow", "flaky", "down"];
+let devTimer = null;
+
+async function refreshDev() {
+  const r = await fetch("/api/dev/state");
+  if (!r.ok) return;
+  const state = await r.json();
+  const systems = $("dev-systems");
+  systems.replaceChildren();
+  Object.entries(state.faults).forEach(([system, profile]) => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, system));
+    const select = el("select", { "aria-label": `${system} fault` });
+    PROFILES.forEach((p) => {
+      const opt = el("option", { value: p }, p);
+      if (p === profile) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.onchange = async () => {
+      await fetch(`/api/dev/faults/${system}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: select.value }),
+      });
+      refreshDev();
+    };
+    const pickCell = el("td");
+    pickCell.appendChild(select);
+    tr.appendChild(pickCell);
+    const breaker = state.breakers[system] ?? "closed";
+    const pillCell = el("td");
+    pillCell.appendChild(el("span", { class: `pill ${breaker}` }, `breaker ${breaker.replace("_", "-")}`));
+    tr.appendChild(pillCell);
+    systems.appendChild(tr);
+  });
+  const calls = $("dev-calls");
+  calls.replaceChildren();
+  state.calls.forEach((c) => {
+    const tr = el("tr");
+    tr.appendChild(el("td", {}, c.at.slice(11, 23)));
+    tr.appendChild(el("td", {}, `${c.system}${c.attempt > 1 ? ` #${c.attempt}` : ""}`));
+    tr.appendChild(el("td", c.outcome === "ok" ? {} : { class: "bad" }, c.outcome));
+    tr.appendChild(el("td", {}, `${c.ms} ms`));
+    calls.appendChild(tr);
+  });
+}
+
+function toggleDev() {
+  const open = $("dev").hidden;
+  $("dev").hidden = !open;
+  clearInterval(devTimer);
+  if (open) {
+    refreshDev();
+    devTimer = setInterval(refreshDev, 1000);
+  }
+}
+
 // --- screens ---
 
 function showLogin() {
@@ -204,6 +273,7 @@ async function init() {
     $("mode").hidden = false;
   }
   if (cfg.voice) $("mic").hidden = false;
+  if (cfg.dev_panel) $("dev-toggle").hidden = false;
   cfg.customers.forEach((c) => {
     const b = el("button", {}, `${c.name} (${c.id})`);
     b.onclick = async () => {
@@ -227,6 +297,11 @@ async function init() {
     $("input").value = "";
   };
   $("mic").onclick = () => (pc ? stopVoice() : startVoice());
+  $("dev-toggle").onclick = toggleDev;
+  $("dev-reset").onclick = async () => {
+    await fetch("/api/dev/faults/reset", { method: "POST" });
+    refreshDev();
+  };
   $("logout").onclick = async () => {
     await fetch("/api/logout", { method: "POST" });
     if (ws) ws.close();

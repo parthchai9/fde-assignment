@@ -9,7 +9,7 @@ from servicing.runtime.engine import Engine
 from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import InMemorySessionStore
 from servicing.runtime.turns import SessionEvents, TurnRunner
-from servicing.tools.base import ToolDeps, ToolRegistry
+from servicing.tools.base import ToolRegistry
 from servicing.tools.loans import LOAN_TOOLS
 from servicing.voice.bridge import SESSION_EXPIRED, EngineLLMService
 from servicing.voice.echo_guard import RecentBotSpeech
@@ -21,11 +21,11 @@ def context_with(text: str) -> LLMContext:
     return LLMContext(messages=[{"role": "user", "content": text}])
 
 
-async def test_voice_turn_speaks_filler_then_answer(loans):
+async def test_voice_turn_speaks_filler_then_answer(backends):
     store, events = InMemorySessionStore(), SessionEvents()
     session = await store.create("C001")
     engine = Engine(ScriptedLLM(ttft_s=0), ToolRegistry(LOAN_TOOLS))
-    turns = TurnRunner(store, engine, lambda cid: ToolDeps(customer_id=cid, loans=loans), events)
+    turns = TurnRunner(store, engine, backends.deps_for(), events)
     recent = RecentBotSpeech()
 
     down, _ = await run_test(
@@ -43,11 +43,9 @@ async def test_voice_turn_speaks_filler_then_answer(loans):
     assert (await store.get(session.id)).version == 1
 
 
-async def test_voice_turn_for_expired_session_says_so(loans):
+async def test_voice_turn_for_expired_session_says_so(backends):
     engine = Engine(ScriptedLLM(ttft_s=0), ToolRegistry(LOAN_TOOLS))
-    turns = TurnRunner(
-        InMemorySessionStore(), engine, lambda cid: ToolDeps(customer_id=cid, loans=loans), SessionEvents()
-    )
+    turns = TurnRunner(InMemorySessionStore(), engine, backends.deps_for(), SessionEvents())
 
     down, _ = await run_test(
         EngineLLMService(turns, "gone", FILLERS, RecentBotSpeech()),

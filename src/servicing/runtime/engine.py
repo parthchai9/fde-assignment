@@ -49,6 +49,7 @@ class ToolFinished(BaseModel):
     card: Card | None = None
     sources: list[Source] = []
     error: str | None = None
+    notes: list[str] = []
 
 
 EngineEvent = TextOut | ToolStarted | ToolFinished
@@ -100,17 +101,13 @@ class Engine:
                             call_id=call.id,
                             name=call.name,
                             args=call.args,
-                            result=ToolResult(
-                                status=ToolStatus.UNAVAILABLE, error="cancelled: customer interrupted"
-                            ),
+                            result=ToolResult(status=ToolStatus.UNAVAILABLE, error="cancelled: customer interrupted"),
                         )
                     )
                 session.history.append(AssistantMsg(text=INTERRUPTED.strip()))
                 raise
             for call, (result, ms) in zip(calls, outcomes, strict=True):
-                session.history.append(
-                    ToolResultMsg(call_id=call.id, name=call.name, args=call.args, result=result)
-                )
+                session.history.append(ToolResultMsg(call_id=call.id, name=call.name, args=call.args, result=result))
                 yield ToolFinished(
                     call_id=call.id,
                     name=call.name,
@@ -119,6 +116,7 @@ class Engine:
                     card=result.card,
                     sources=result.sources,
                     error=result.error,
+                    notes=result.notes,
                 )
 
         log.warning("max tool rounds (%d) reached in session %s", self._max_rounds, session.id)
@@ -137,9 +135,7 @@ class Engine:
         try:
             args = spec.args_model.model_validate(call.args)
         except ValidationError as exc:
-            return ToolResult(
-                status=ToolStatus.UNAVAILABLE, error=f"invalid arguments: {exc.errors()[0]['msg']}"
-            )
+            return ToolResult(status=ToolStatus.UNAVAILABLE, error=f"invalid arguments: {exc.errors()[0]['msg']}")
         try:
             return await spec.fn(args, deps)
         except BackendError as exc:

@@ -12,6 +12,7 @@
     <div class="topbar-right">
       <span id="mode" class="badge" hidden></span>
       <span id="who" class="who" hidden></span>
+      <button id="dev-toggle" class="link" hidden>Dev panel</button>
       <button id="logout" class="link" hidden>Sign out</button>
     </div>
   </header>
@@ -34,6 +35,14 @@
       </form>
       <audio id="bot-audio" autoplay></audio>
     </section>
+    <aside id="dev" class="dev" hidden>
+      <h2>Backend systems</h2>
+      <p class="muted small">Inject faults live. Breakers open after repeated failures and fail fast.</p>
+      <table id="dev-systems" class="dev-table"></table>
+      <button id="dev-reset" type="button" class="small-btn">Reset all to normal</button>
+      <h2>Recent backend calls</h2>
+      <table id="dev-calls" class="dev-table calls"></table>
+    </aside>
   </main>
 
   <script src="/static/app.js"></script>

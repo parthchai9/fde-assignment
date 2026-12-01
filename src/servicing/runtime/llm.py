@@ -26,8 +26,6 @@ LLMEvent = TextDelta | ToolCallsRequested
 class LLM(Protocol):
     label: str  # recorded with every measurement, e.g. "scripted-mock" or a model ID
 
-    def stream(
-        self, system: str, history: Sequence[Message], tools: Sequence[ToolSpec]
-    ) -> AsyncIterator[LLMEvent]:
+    def stream(self, system: str, history: Sequence[Message], tools: Sequence[ToolSpec]) -> AsyncIterator[LLMEvent]:
         """Stream one model step: text deltas, then optionally one batch of tool calls."""
         ...

@@ -19,8 +19,12 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from servicing.gateway.adapters.loans import LoansAdapter
+from servicing.gateway.adapters.policy import PolicyAdapter
+from servicing.gateway.breaker import CircuitBreaker
 from servicing.gateway.core import Gateway
 from servicing.mocks import loans as loans_mock
+from servicing.mocks import policy as policy_mock
+from servicing.mocks.faults import FaultInjector, FaultProfile
 from servicing.runtime.engine import Engine
 from servicing.runtime.llm import LLM
 from servicing.runtime.scripted_llm import ScriptedLLM
@@ -39,6 +43,10 @@ DEMO_CUSTOMERS = {"C001": "Asha Rao", "C002": "Vikram Shah"}
 
 class LoginRequest(BaseModel):
     customer_id: str
+
+
+class FaultUpdate(BaseModel):
+    profile: FaultProfile
 
 
 class VoiceOffer(BaseModel):
@@ -61,16 +69,15 @@ def _configure_logging() -> None:
         logger.setLevel(logging.INFO)
 
 
-def create_app(
-    settings: Settings | None = None, llm: LLM | None = None, store: SessionStore | None = None
-) -> FastAPI:
+def create_app(settings: Settings | None = None, llm: LLM | None = None, store: SessionStore | None = None) -> FastAPI:
     _configure_logging()
     settings = settings or Settings()
     llm = llm or ScriptedLLM(ttft_s=settings.scripted_ttft_s)
     store = store or InMemorySessionStore()
     registry = ToolRegistry(LOAN_TOOLS)
     events = SessionEvents()
-    mocks = {"loans": loans_mock.create_app(settings.mock_latency_scale)}
+    faults = FaultInjector(latency_scale=settings.mock_latency_scale, seed=settings.fault_seed)
+    mocks = {"loans": loans_mock.create_app(faults), "policy": policy_mock.create_app(faults)}
     voice_tasks: set[asyncio.Task] = set()
 
     @asynccontextmanager
@@ -82,10 +89,20 @@ def create_app(
             }
         else:
             clients = {name: httpx.AsyncClient(base_url=settings.system_base_url(name)) for name in mocks}
-        loans = LoansAdapter(Gateway(clients, timeout_s=settings.tool_timeout_s))
+        gateway = Gateway(
+            clients,
+            call_timeout_s=settings.call_timeout_s,
+            breaker_factory=lambda: CircuitBreaker(settings.breaker_failure_threshold, settings.breaker_cooldown_s),
+        )
+        loans, policy = LoansAdapter(gateway), PolicyAdapter(gateway)
         engine = Engine(llm, registry, max_rounds=settings.max_tool_rounds)
+        app.state.gateway = gateway
         app.state.turns = TurnRunner(
-            store, engine, lambda cid: ToolDeps(customer_id=cid, loans=loans), events
+            store,
+            engine,
+            lambda ctx: ToolDeps(ctx=ctx, loans=loans, policy=policy),
+            events,
+            budgets_s={"text": settings.turn_budget_text_s, "voice": settings.turn_budget_voice_s},
         )
         app.state.webrtc = None  # created on first voice call, so text-only runs never load Pipecat
         log.info(
@@ -123,6 +140,7 @@ def create_app(
         return {
             "llm": llm.label,
             "voice": settings.deepgram_api_key is not None,
+            "dev_panel": settings.dev_panel,
             "customers": [{"id": k, "name": v} for k, v in DEMO_CUSTOMERS.items()],
         }
 
@@ -173,6 +191,32 @@ def create_app(
                 await forwarder
             events.unsubscribe(sid, queue)
 
+    if settings.dev_panel:
+
+        @app.get("/api/dev/state")
+        async def dev_state() -> dict:
+            """Fault profiles, breaker states and recent backend calls, for the dev panel."""
+            gateway: Gateway = app.state.gateway
+            return {
+                "faults": faults.profiles(),
+                "breakers": gateway.breaker_states(),
+                "calls": [vars(c) for c in list(gateway.recent_calls)[-25:]][::-1],
+            }
+
+        @app.put("/api/dev/faults/{system}")
+        async def set_fault(system: str, body: FaultUpdate) -> dict:
+            try:
+                faults.set(system, body.profile)
+            except KeyError:
+                raise HTTPException(404, f"unknown system {system!r}") from None
+            log.warning("fault injected: %s -> %s", system, body.profile)
+            return {"faults": faults.profiles()}
+
+        @app.post("/api/dev/faults/reset")
+        async def reset_faults() -> dict:
+            faults.reset()
+            return {"faults": faults.profiles()}
+
     @app.post("/api/voice/offer")
     async def voice_offer(body: VoiceOffer, request: Request) -> dict:
         sid = await current_session_id(request)  # voice is bound to the same login as text (ADR-0008)
@@ -205,9 +249,7 @@ def create_app(
             task.add_done_callback(voice_tasks.discard)
 
         answer = await app.state.webrtc.handle_web_request(
-            request=SmallWebRTCRequest(
-                sdp=body.sdp, type=body.type, pc_id=body.pc_id, restart_pc=body.restart_pc
-            ),
+            request=SmallWebRTCRequest(sdp=body.sdp, type=body.type, pc_id=body.pc_id, restart_pc=body.restart_pc),
             webrtc_connection_callback=start_session,
         )
         return answer

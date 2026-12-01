@@ -14,12 +14,15 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from servicing.gateway.adapters.loans import LoansAdapter
+from servicing.gateway.adapters.policy import PolicyAdapter
+from servicing.gateway.core import CallContext
 
 
 class Source(BaseModel):
     system: str  # e.g. "loans", or "calculator" for derived figures
-    record: str  # record ID, or the formula used
+    record: str  # record ID, clause ID and version, or the formula used
     as_of: str | None = None
+    stale: bool = False  # served from the last good copy because the system was unavailable
 
 
 class Card(BaseModel):
@@ -33,6 +36,7 @@ class Card(BaseModel):
 
 class ToolStatus(StrEnum):
     OK = "ok"
+    DEGRADED = "degraded"  # answered, but part of it is missing or from a cached copy (see notes)
     UNAVAILABLE = "unavailable"
 
 
@@ -42,14 +46,16 @@ class ToolResult(BaseModel):
     sources: list[Source] = []
     card: Card | None = None
     error: str | None = None
+    notes: list[str] = []  # what couldn't be checked, for partial answers
 
 
 @dataclass(frozen=True)
 class ToolDeps:
     """What a tool may use. Identity comes from the session, not from the model."""
 
-    customer_id: str
+    ctx: CallContext  # customer identity and the turn's deadline
     loans: LoansAdapter
+    policy: PolicyAdapter
 
 
 ToolFn = Callable[[Any, ToolDeps], Awaitable[ToolResult]]

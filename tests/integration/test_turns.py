@@ -2,24 +2,21 @@
 
 import asyncio
 
-import httpx
 import pytest
 
-from servicing.gateway.adapters.loans import LoansAdapter
-from servicing.gateway.core import Gateway
-from servicing.mocks import loans as loans_mock
 from servicing.runtime.engine import INTERRUPTED, Engine, ToolStarted
 from servicing.runtime.messages import AssistantMsg, ToolResultMsg, UserMsg
 from servicing.runtime.scripted_llm import ScriptedLLM
 from servicing.runtime.session import InMemorySessionStore
 from servicing.runtime.turns import SessionEvents, SessionExpired, TurnRunner
-from servicing.tools.base import ToolDeps, ToolRegistry, ToolStatus
+from servicing.tools.base import ToolRegistry, ToolStatus
 from servicing.tools.loans import LOAN_TOOLS
+from tests.conftest import Backends, make_backends
 
 
-def make_runner(loans: LoansAdapter, store: InMemorySessionStore, events: SessionEvents) -> TurnRunner:
+def make_runner(backends: Backends | None, store: InMemorySessionStore, events: SessionEvents) -> TurnRunner:
     engine = Engine(ScriptedLLM(ttft_s=0), ToolRegistry(LOAN_TOOLS))
-    return TurnRunner(store, engine, lambda cid: ToolDeps(customer_id=cid, loans=loans), events)
+    return TurnRunner(store, engine, backends.deps_for() if backends else None, events)
 
 
 def drain(queue: asyncio.Queue) -> list[dict]:
@@ -29,12 +26,12 @@ def drain(queue: asyncio.Queue) -> list[dict]:
     return items
 
 
-async def test_turn_publishes_events_and_saves(loans):
+async def test_turn_publishes_events_and_saves(backends):
     store, events = InMemorySessionStore(), SessionEvents()
     session = await store.create("C001")
     queue = events.subscribe(session.id)
 
-    async for _ in make_runner(loans, store, events).run(session.id, "When is my next EMI due?", "voice"):
+    async for _ in make_runner(backends, store, events).run(session.id, "When is my next EMI due?", "voice"):
         pass
 
     published = drain(queue)
@@ -54,13 +51,12 @@ async def test_unknown_session_raises():
 
 async def test_barge_in_during_slow_tool_keeps_history_valid_and_saved():
     """Cancel mid-tool (what Pipecat does on barge-in): every tool call still gets a result."""
-    slow = httpx.ASGITransport(app=loans_mock.create_app(latency_scale=1.0))  # rate history takes 0.6 s
-    async with httpx.AsyncClient(transport=slow, base_url="http://loans") as client:
-        loans = LoansAdapter(Gateway({"loans": client}, timeout_s=5.0))
+    backends, clients = await make_backends(latency_scale=1.0, call_timeout_s=5.0)  # rate history: 0.6 s
+    try:
         store, events = InMemorySessionStore(), SessionEvents()
         session = await store.create("C001")
         queue = events.subscribe(session.id)
-        runner = make_runner(loans, store, events)
+        runner = make_runner(backends, store, events)
         tool_started = asyncio.Event()
 
         async def voice_turn():
@@ -85,3 +81,6 @@ async def test_barge_in_during_slow_tool_keeps_history_valid_and_saved():
         async for _ in runner.run(session.id, "When is my next EMI due?", "voice"):
             pass
         assert (await store.get(session.id)).version == 2
+    finally:
+        for client in clients.values():
+            await client.aclose()

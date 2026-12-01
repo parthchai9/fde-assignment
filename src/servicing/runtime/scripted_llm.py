@@ -98,11 +98,7 @@ class ScriptedLLM:
             plan.append(("get_rate_history", {}))
 
         previous = next(
-            (
-                m.args
-                for m in reversed(earlier)
-                if isinstance(m, ToolResultMsg) and m.name == "simulate_prepayment"
-            ),
+            (m.args for m in reversed(earlier) if isinstance(m, ToolResultMsg) and m.name == "simulate_prepayment"),
             None,
         )
         amount = parse_amount(t)
@@ -122,35 +118,55 @@ class ScriptedLLM:
     @staticmethod
     def _compose(name: str, msg: ToolResultMsg) -> str:
         r = msg.result
-        if r.status is not ToolStatus.OK:
+        if r.status is ToolStatus.UNAVAILABLE:
             what = {
                 "get_rate_history": "your rate history",
                 "get_loan_summary": "your loan details",
                 "simulate_prepayment": "that prepayment simulation",
             }.get(name, "that information")
             return f"I couldn't get {what} just now."
-        d = r.data
+        reply = ScriptedLLM._compose_ok(name, r.data)
+        if r.status is ToolStatus.DEGRADED and any(src.stale for src in r.sources):
+            reply += " The policy details are from a recent saved copy, as the policy system is unavailable right now."
+        return reply
+
+    @staticmethod
+    def _compose_ok(name: str, d: dict) -> str:
         if name == "get_rate_history":
             latest, prev = d["latest_change"], d["previous"]
             if prev is None:
                 return f"Your rate hasn't changed since sanction; it is {latest['annual_rate_pct']:.2f}%."
-            return (
+            reply = (
                 f"Your EMI changed from {format_inr(prev['emi'])} to {format_inr(latest['emi'])} because "
                 f"your floating rate was reset from {prev['annual_rate_pct']:.2f}% to "
                 f"{latest['annual_rate_pct']:.2f}% on {_long_date(latest['effective'])}."
             )
+            if d["policy"]:
+                reply += f" Under clause {d['policy']['clause_id']}, the EMI is recalculated at each benchmark reset."
+            return reply
         if name == "simulate_prepayment":
-            if d["mode"] == "reduce_tenure":
+            if not d["allowed"]:
                 return (
+                    f"The minimum part-prepayment is {format_inr(d['min_amount'])} (clause {d['clause_id']}), "
+                    f"so I can't simulate {format_inr(d['amount'])}."
+                )
+            if d["mode"] == "reduce_tenure":
+                reply = (
                     f"If you prepay {format_inr(d['amount'])} today and keep your EMI at "
                     f"{format_inr(d['current_emi'])}, your loan finishes {d['months_saved']} months sooner "
                     f"and you save about {format_inr(d['interest_saved'])} in interest."
                 )
-            return (
-                f"If you prepay {format_inr(d['amount'])} today and keep the same tenure, your EMI drops "
-                f"from {format_inr(d['current_emi'])} to {format_inr(d['new_emi'])} and you save about "
-                f"{format_inr(d['interest_saved'])} in interest."
-            )
+            else:
+                reply = (
+                    f"If you prepay {format_inr(d['amount'])} today and keep the same tenure, your EMI drops "
+                    f"from {format_inr(d['current_emi'])} to {format_inr(d['new_emi'])} and you save about "
+                    f"{format_inr(d['interest_saved'])} in interest."
+                )
+            if d["charge"] is None:
+                return reply + " I couldn't confirm the prepayment charge just now, so treat that as unconfirmed."
+            if d["charge"] == 0:
+                return reply + f" There's no prepayment charge on your loan (clause {d['clause_id']})."
+            return reply + f" A prepayment charge of {format_inr(d['charge'])} applies (clause {d['clause_id']})."
         if name == "get_loan_summary":
             return (
                 f"Your loan {d['loan_id']} has {format_inr(d['outstanding_principal'])} outstanding at "

@@ -24,7 +24,16 @@ class Settings(BaseSettings):
     # Multiplies every mock system's simulated latency; 0 makes tests instant.
     mock_latency_scale: float = 1.0
 
-    tool_timeout_s: float = 2.0
+    # Backend resilience (ADR-0006). Starting values, not measurements; tune with the bench.
+    call_timeout_s: float = 2.0
+    turn_budget_text_s: float = 10.0
+    turn_budget_voice_s: float = 6.0
+    breaker_failure_threshold: int = 3
+    breaker_cooldown_s: float = 10.0
+    fault_seed: int = 7
+    # Dev panel and /api/dev/* (fault injection, breaker state). Local demo only: unauthenticated.
+    dev_panel: bool = True
+
     max_tool_rounds: int = 4
     # Simulated time-to-first-token of the scripted LLM (labelled mocked in any measurement).
     scripted_ttft_s: float = 0.35

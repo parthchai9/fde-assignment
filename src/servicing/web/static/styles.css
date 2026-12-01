@@ -82,6 +82,9 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
 .card tr:last-child td { border-bottom: none; }
 .card .kv td:first-child { color: var(--muted); width: 45%; }
 .card.unavailable { border-color: var(--error); }
+.card.degraded { border-color: var(--warn-text); }
+.notes { padding: 8px 14px; font-size: 13px; background: var(--warn-bg); color: var(--warn-text); }
+.stale { color: var(--warn-text); }
 .card.unavailable p { margin: 0; padding: 10px 14px; color: var(--error); font-size: 14px; }
 .sources { padding: 6px 14px; font-size: 12px; color: var(--muted); background: var(--bg); }
 
@@ -103,3 +106,25 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
 .channel { font-size: 11px; opacity: 0.75; margin-right: 6px; }
 .composer #send { padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-text); }
 .composer #send:disabled { opacity: 0.5; cursor: default; }
+
+main { gap: 16px; }
+.dev {
+  width: 340px; flex-shrink: 0; overflow-y: auto; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 13px;
+}
+.dev h2 { font-size: 14px; margin: 4px 0 6px; }
+.small { font-size: 12px; margin-bottom: 8px; }
+.dev-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.dev-table td { padding: 4px 4px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.dev-table select { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+.calls td { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); }
+.pill.open { background: var(--error); color: #fff; border-color: var(--error); }
+.pill.half_open { background: var(--warn-bg); color: var(--warn-text); }
+.bad { color: var(--error); }
+.small-btn { font-size: 12px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+
+@media (max-width: 900px) {
+  main { flex-direction: column; }
+  .dev { width: 100%; }
+}

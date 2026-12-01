@@ -42,3 +42,22 @@ def test_chat_requires_login(settings):
 def test_unknown_customer_cannot_log_in(settings):
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/login", json={"customer_id": "C999"}).status_code == 400
+
+
+def test_dev_panel_injects_a_fault_and_the_answer_degrades(settings):
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/login", json={"customer_id": "C001"})
+        assert client.put("/api/dev/faults/policy", json={"profile": "down"}).json()["faults"]["policy"] == "down"
+
+        with client.websocket_connect("/ws/chat") as ws:
+            ws.send_json({"text": "What if I prepay 50,000?"})
+            events = receive_turn(ws)
+
+        state = client.get("/api/dev/state").json()
+        assert state["faults"] == {"loans": "normal", "policy": "down"}
+        assert any(c["system"] == "policy" and c["outcome"] == "http_503" for c in state["calls"])
+        assert client.post("/api/dev/faults/reset").json()["faults"]["policy"] == "normal"
+        assert client.put("/api/dev/faults/nope", json={"profile": "down"}).status_code == 404
+
+    sim = next(e for e in events if e["type"] == "tool_finished")
+    assert sim["status"] == "degraded" and sim["notes"]

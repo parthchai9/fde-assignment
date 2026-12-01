@@ -47,9 +47,7 @@ def simulate_prepayment(
     r = annual_rate_pct / 1200
 
     if mode == "reduce_tenure":
-        exact_months = (
-            remaining / current if r == 0 else -math.log(1 - remaining * r / current) / math.log(1 + r)
-        )
+        exact_months = remaining / current if r == 0 else -math.log(1 - remaining * r / current) / math.log(1 + r)
         total_after = amount + current * exact_months
         return PrepaymentResult(
             mode, amount, current, current, months, math.ceil(exact_months), total_before - total_after

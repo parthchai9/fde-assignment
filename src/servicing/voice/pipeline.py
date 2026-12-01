@@ -71,9 +71,7 @@ async def run_voice_session(
         ),
     )
     stop = TurnAnalyzerUserTurnStopStrategy(
-        turn_analyzer=LocalSmartTurnAnalyzerV3(
-            params=SmartTurnParams(stop_secs=settings.voice_turn_fallback_s)
-        )
+        turn_analyzer=LocalSmartTurnAnalyzerV3(params=SmartTurnParams(stop_secs=settings.voice_turn_fallback_s))
     )
     user_agg, assistant_agg = LLMContextAggregatorPair(
         LLMContext(),
