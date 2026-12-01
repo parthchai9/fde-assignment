@@ -14,6 +14,7 @@ from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import TTSSpeakFrame
+from pipecat.observers.speaking_observer import SpeakingObserver
 from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -91,10 +92,17 @@ async def run_voice_session(
         log.info("voice latency: %s", " | ".join(lines))
         publish({"type": "voice_latency", "lines": lines})
 
+    speaking = SpeakingObserver()
+
+    @speaking.event_handler("on_speech_event")
+    async def _speech(_observer, event):
+        # Who has the floor right now, so the UI can show listening / hearing you / speaking.
+        publish({"type": "voice_speech", "kind": str(event.kind)})
+
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
-        observers=[latency],
+        observers=[latency, speaking],
         # The UI gets transcripts and cards over the chat WebSocket, so Pipecat's RTVI client
         # protocol (which needs a WebRTC data channel) is off.
         enable_rtvi=False,

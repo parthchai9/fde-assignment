@@ -63,14 +63,94 @@ function renderCard(ev) {
   return card;
 }
 
-function setVoiceStatus(text) {
-  $("voice-status").textContent = text;
-  $("voice-status").hidden = !text;
+// --- voice indicator: who has the floor, derived from the server's speech events ---
+
+const VOICE_LABELS = {
+  connecting: ["Connecting…", "Setting up the microphone and audio."],
+  listening: ["Listening", "Go ahead, I'm listening."],
+  hearing: ["Hearing you", "I'll answer when you pause."],
+  thinking: ["Thinking", "Checking your account…"],
+  speaking: ["Speaking", "Interrupt any time, just start talking."],
+};
+const floor = { user: false, bot: false, turn: false };
+let voiceState = "off";
+let meters = null; // { ctx, mic, bot, raf }
+
+function setVoiceState(state, hint) {
+  voiceState = state;
+  const bar = $("voice-bar");
+  bar.hidden = state === "off";
+  bar.dataset.state = state;
+  const [label, defaultHint] = VOICE_LABELS[state] ?? ["Voice unavailable", ""];
+  $("voice-label").textContent = label;
+  $("voice-hint").textContent = hint ?? defaultHint;
+}
+
+// Bot audio wins (it's what the user hears); then the user's own speech; then a running turn.
+function updateFloor() {
+  if (!pc || ["off", "connecting", "error"].includes(voiceState)) return;
+  setVoiceState(floor.bot ? "speaking" : floor.user ? "hearing" : floor.turn ? "thinking" : "listening");
+}
+
+function onSpeech(kind) {
+  if (kind === "user_speech_started") floor.user = true;
+  else if (kind === "user_speech_stopped") floor.user = false;
+  else if (kind === "bot_speech_started") floor.bot = true;
+  else if (kind === "bot_speech_stopped") floor.bot = false;
+  else return;
+  updateFloor();
+}
+
+// Audio level meters: bar heights follow the mic while listening and the bot while speaking.
+function analyserFor(stream) {
+  const analyser = meters.ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.6;
+  meters.ctx.createMediaStreamSource(stream).connect(analyser);
+  return analyser;
+}
+
+function startMeters() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  meters = { ctx: new AudioCtx(), mic: null, bot: null, raf: 0 };
+  meters.ctx.resume();
+  const bars = [...$("voice-viz").children];
+  const order = [3, 1, 0, 2, 4]; // lowest band in the middle bar
+  const bins = new Uint8Array(128);
+  const tick = () => {
+    const source = voiceState === "speaking" ? meters.bot : ["listening", "hearing"].includes(voiceState) ? meters.mic : null;
+    if (source) {
+      source.getByteFrequencyData(bins);
+      // Speech energy sits roughly in bins 1-22 (~190 Hz to 4 kHz at 48 kHz, fftSize 256): five bands.
+      bars.forEach((bar, i) => {
+        const band = order[i];
+        let sum = 0;
+        for (let b = 1 + band * 4; b < 5 + band * 4; b++) sum += bins[b];
+        const level = Math.min(1, (sum / 4 / 255) * 1.6);
+        bar.style.setProperty("--lvl", (0.15 + 0.85 * level).toFixed(2));
+      });
+    } else {
+      bars.forEach((bar) => bar.style.removeProperty("--lvl"));
+    }
+    meters.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function stopMeters() {
+  if (!meters) return;
+  cancelAnimationFrame(meters.raf);
+  meters.ctx.close();
+  meters = null;
+  [...$("voice-viz").children].forEach((bar) => bar.style.removeProperty("--lvl"));
 }
 
 function onEvent(ev) {
   switch (ev.type) {
     case "turn_start": {
+      floor.turn = true;
+      updateFloor();
       botBubble = null;
       const bubble = el("div", { class: "msg user" });
       if (ev.channel === "voice") bubble.appendChild(el("span", { class: "channel" }, "🎙"));
@@ -93,12 +173,22 @@ function onEvent(ev) {
       break;
     }
     case "turn_end":
+      floor.turn = false;
+      updateFloor();
       if (ev.interrupted && botBubble) botBubble.textContent += " …";
       append(el("div", { class: "meta" }, ev.interrupted ? `interrupted after ${ev.ms} ms` : `${ev.ms} ms`));
       $("send").disabled = false;
       break;
     case "voice_state":
-      setVoiceStatus(ev.state === "connected" ? "Voice on — speak any time, interrupt whenever you like." : "");
+      // "disconnected" needs no handling: the peer connection's own state change already stops voice,
+      // and a late one from an old session mustn't stop a new one.
+      if (ev.state === "connected" && pc) {
+        setVoiceState("listening");
+        updateFloor();
+      }
+      break;
+    case "voice_speech":
+      onSpeech(ev.kind);
       break;
     case "voice_latency":
       console.debug("voice latency", ev.lines);
@@ -145,7 +235,9 @@ function iceGatheringComplete(peer) {
 }
 
 async function startVoice() {
-  setVoiceStatus("Connecting voice…");
+  Object.assign(floor, { user: false, bot: false, turn: false });
+  setVoiceState("connecting");
+  startMeters(); // inside the click, so the browser lets the audio context start
   try {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -153,8 +245,11 @@ async function startVoice() {
     pc = new RTCPeerConnection();
     // The server expects audio on the first transceiver.
     micStream.getAudioTracks().forEach((track) => pc.addTrack(track, micStream));
+    if (meters) meters.mic = analyserFor(micStream);
     pc.ontrack = (e) => {
-      $("bot-audio").srcObject = e.streams[0] ?? new MediaStream([e.track]);
+      const stream = e.streams[0] ?? new MediaStream([e.track]);
+      $("bot-audio").srcObject = stream;
+      if (meters) meters.bot = analyserFor(stream);
     };
     pc.onconnectionstatechange = () => {
       if (["failed", "closed", "disconnected"].includes(pc?.connectionState)) stopVoice();
@@ -170,9 +265,10 @@ async function startVoice() {
     await pc.setRemoteDescription(await r.json());
     $("mic").classList.add("live");
     $("mic").setAttribute("aria-label", "Stop voice");
+    $("mic").title = "Stop voice";
   } catch (err) {
     stopVoice();
-    setVoiceStatus(`Voice unavailable: ${err.message}`);
+    setVoiceState("error", err.message);
   }
 }
 
@@ -184,7 +280,9 @@ function stopVoice() {
   $("bot-audio").srcObject = null;
   $("mic").classList.remove("live");
   $("mic").setAttribute("aria-label", "Start voice");
-  setVoiceStatus("");
+  $("mic").title = "Talk";
+  stopMeters();
+  setVoiceState("off");
 }
 
 // --- dev panel: fault injection and live backend state (local demo only) ---

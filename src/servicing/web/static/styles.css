@@ -11,6 +11,7 @@
   --warn-bg: #fff4e0;
   --warn-text: #7a4b00;
   --error: #b42318;
+  --speak: #0f8a4a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,10 +27,13 @@
     --warn-bg: #3a2a0c;
     --warn-text: #f5c26b;
     --error: #ff8a80;
+    --speak: #3ecf7a;
   }
 }
 
 * { box-sizing: border-box; }
+/* Class rules like `.chat { display: flex }` would otherwise beat the hidden attribute. */
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -102,7 +106,38 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
   padding: 10px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border);
 }
 .composer .mic.live { background: var(--error); border-color: var(--error); color: #fff; }
-.voice-status { font-size: 13px; color: var(--muted); padding: 4px 0; }
+
+/* Voice indicator: who has the floor. Bar heights follow the live audio level (mic or bot). */
+.voice-bar {
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px; margin-bottom: 8px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  --tone: var(--muted); transition: border-color 0.2s;
+}
+.voice-bar[data-state="listening"], .voice-bar[data-state="hearing"] { --tone: var(--accent); }
+.voice-bar[data-state="speaking"] { --tone: var(--speak); }
+.voice-bar[data-state="error"] { --tone: var(--error); }
+.voice-bar:not([data-state="connecting"]):not([data-state="error"]) { border-color: var(--tone); }
+.voice-viz { display: flex; align-items: center; gap: 4px; height: 28px; width: 44px; flex-shrink: 0; }
+.voice-viz span {
+  flex: 1; height: 100%; border-radius: 3px; background: var(--tone);
+  transform: scaleY(var(--lvl, 0.15)); transition: transform 0.08s linear, background 0.2s;
+}
+.voice-bar[data-state="listening"] .voice-viz span { opacity: 0.55; }
+.voice-bar[data-state="thinking"] .voice-viz span { animation: voice-wave 1s ease-in-out infinite; }
+.voice-bar[data-state="connecting"] .voice-viz span { animation: voice-wave 1.4s ease-in-out infinite; opacity: 0.5; }
+.voice-viz span:nth-child(2) { animation-delay: 0.1s; }
+.voice-viz span:nth-child(3) { animation-delay: 0.2s; }
+.voice-viz span:nth-child(4) { animation-delay: 0.3s; }
+.voice-viz span:nth-child(5) { animation-delay: 0.4s; }
+@keyframes voice-wave { 0%, 100% { transform: scaleY(0.15); } 50% { transform: scaleY(0.6); } }
+.voice-text { display: flex; flex-direction: column; min-width: 0; }
+.voice-text strong { font-size: 14px; color: var(--tone); }
+.voice-text span { font-size: 12px; color: var(--muted); }
+.composer .mic.live { animation: mic-pulse 1.6s ease-out infinite; }
+@keyframes mic-pulse { 0% { box-shadow: 0 0 0 0 rgba(180, 35, 24, 0.5); } 100% { box-shadow: 0 0 0 10px rgba(180, 35, 24, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-viz span, .composer .mic.live { animation: none !important; transition: none; }
+}
 .channel { font-size: 11px; opacity: 0.75; margin-right: 6px; }
 .composer #send { padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-text); }
 .composer #send:disabled { opacity: 0.5; cursor: default; }

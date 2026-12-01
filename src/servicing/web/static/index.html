@@ -27,7 +27,13 @@
     <section id="chat" class="chat" hidden>
       <div id="log" class="log" aria-live="polite"></div>
       <div id="suggestions" class="suggestions"></div>
-      <div id="voice-status" class="voice-status" hidden></div>
+      <div id="voice-bar" class="voice-bar" data-state="off" role="status" aria-live="polite" hidden>
+        <div id="voice-viz" class="voice-viz" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="voice-text">
+          <strong id="voice-label"></strong>
+          <span id="voice-hint"></span>
+        </div>
+      </div>
       <form id="composer" class="composer">
         <button id="mic" type="button" class="mic" title="Talk" aria-label="Start voice" hidden>🎙</button>
         <input id="input" autocomplete="off" placeholder="Ask about your loan…" aria-label="Message">
