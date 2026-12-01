@@ -363,37 +363,46 @@ function stopVoice() {
 
 const PROFILES = ["normal", "slow", "flaky", "down"];
 let devTimer = null;
+const systemRows = new Map();
+
+function systemRow(system) {
+  if (systemRows.has(system)) return systemRows.get(system);
+  const select = el("select", { "aria-label": `${system} fault` });
+  PROFILES.forEach((p) => select.appendChild(el("option", { value: p }, p)));
+  select.onchange = async () => {
+    const r = await fetch(`/api/dev/faults/${system}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: select.value }),
+    });
+    if (!r.ok) console.error(`fault update for ${system} failed: ${r.status}`);
+    select.blur();
+    refreshDev();
+  };
+  const pill = el("span");
+  const tr = el("tr");
+  const pickCell = el("td");
+  pickCell.appendChild(select);
+  const pillCell = el("td");
+  pillCell.appendChild(pill);
+  tr.append(el("td", {}, system), pickCell, pillCell);
+  $("dev-systems").appendChild(tr);
+  const row = { select, pill };
+  systemRows.set(system, row);
+  return row;
+}
 
 async function refreshDev() {
   const r = await fetch("/api/dev/state");
   if (!r.ok) return;
   const state = await r.json();
-  const systems = $("dev-systems");
-  systems.replaceChildren();
   Object.entries(state.faults).forEach(([system, profile]) => {
-    const tr = el("tr");
-    tr.appendChild(el("td", {}, system));
-    const select = el("select", { "aria-label": `${system} fault` });
-    PROFILES.forEach((p) => {
-      const opt = el("option", { value: p }, p);
-      if (p === profile) opt.selected = true;
-      select.appendChild(opt);
-    });
-    select.onchange = async () => {
-      await fetch(`/api/dev/faults/${system}`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: select.value }),
-      });
-      refreshDev();
-    };
-    const pickCell = el("td");
-    pickCell.appendChild(select);
-    tr.appendChild(pickCell);
+    const row = systemRow(system);
+    // Rows are updated in place, never rebuilt: the panel refreshes every second, and
+    // replacing an open <select> closes it and drops the user's pick.
+    if (document.activeElement !== row.select) row.select.value = profile;
     const breaker = state.breakers[system] ?? "closed";
-    const pillCell = el("td");
-    pillCell.appendChild(el("span", { class: `pill ${breaker}` }, `breaker ${breaker.replace("_", "-")}`));
-    tr.appendChild(pillCell);
-    systems.appendChild(tr);
+    row.pill.className = `pill ${breaker}`;
+    row.pill.textContent = `breaker ${breaker.replace("_", "-")}`;
   });
   $("dev-grounding").replaceChildren(
     ...(dropped.length
