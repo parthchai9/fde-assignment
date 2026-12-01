@@ -4,7 +4,7 @@ Deadline: TBD | Build phase: started (2026-12-01) | Build time budget: ~3 days (
 ## Phases
 - [x] 0 Discovery: /kickoff, fill requirements.md
 - [x] 1 Decisions: settle the items below as ADRs (12 is written last, from the ADRs)
-- [ ] 2 Walking skeleton: thinnest end-to-end path, fakes everywhere, one-command run (text J1 done on branch build/walking-skeleton; voice not yet in)
+- [x] 2 Walking skeleton: thinnest end-to-end path, fakes everywhere, one-command run (J1 over text and voice, branch build/walking-skeleton)
 - [ ] 3 Depth: build the parts that show judgment
 - [ ] 4 Measure: latency harness, real numbers
 - [ ] 5 Write-up and demo prep: /writeup, README, demo script

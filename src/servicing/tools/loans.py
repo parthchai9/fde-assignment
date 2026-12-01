@@ -122,6 +122,7 @@ LOAN_TOOLS = [
         "Interest rate changes on the loan, with the EMI in each period.",
         NoArgs,
         get_rate_history,
+        filler="Let me check your rate history.",
     ),
     ToolSpec(
         "simulate_prepayment",

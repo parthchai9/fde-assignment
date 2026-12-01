@@ -26,10 +26,13 @@
     <section id="chat" class="chat" hidden>
       <div id="log" class="log" aria-live="polite"></div>
       <div id="suggestions" class="suggestions"></div>
+      <div id="voice-status" class="voice-status" hidden></div>
       <form id="composer" class="composer">
+        <button id="mic" type="button" class="mic" title="Talk" aria-label="Start voice" hidden>🎙</button>
         <input id="input" autocomplete="off" placeholder="Ask about your loan…" aria-label="Message">
-        <button type="submit">Send</button>
+        <button id="send" type="submit">Send</button>
       </form>
+      <audio id="bot-audio" autoplay></audio>
     </section>
   </main>
 

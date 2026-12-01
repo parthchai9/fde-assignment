@@ -95,5 +95,11 @@ main { flex: 1; display: flex; justify-content: center; min-height: 0; padding: 
   flex: 1; min-width: 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font: inherit;
 }
-.composer button { padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-text); }
-.composer button:disabled { opacity: 0.5; cursor: default; }
+.composer .mic {
+  padding: 10px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+}
+.composer .mic.live { background: var(--error); border-color: var(--error); color: #fff; }
+.voice-status { font-size: 13px; color: var(--muted); padding: 4px 0; }
+.channel { font-size: 11px; opacity: 0.75; margin-right: 6px; }
+.composer #send { padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-text); }
+.composer #send:disabled { opacity: 0.5; cursor: default; }

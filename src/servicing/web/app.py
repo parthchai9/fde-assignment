@@ -1,13 +1,13 @@
-"""FastAPI app: simulated login, text chat WebSocket, static UI, and the mock systems under /mock.
+"""FastAPI app: simulated login, text chat, voice (WebRTC), static UI, and the mock systems under /mock.
 
 Run: uv run uvicorn --factory servicing.web.app:create_app
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
-import time
-import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -24,7 +24,8 @@ from servicing.mocks import loans as loans_mock
 from servicing.runtime.engine import Engine
 from servicing.runtime.llm import LLM
 from servicing.runtime.scripted_llm import ScriptedLLM
-from servicing.runtime.session import InMemorySessionStore, SessionStore, VersionConflict
+from servicing.runtime.session import InMemorySessionStore, SessionStore
+from servicing.runtime.turns import SessionEvents, SessionExpired, TurnRunner
 from servicing.settings import Settings
 from servicing.tools.base import ToolDeps, ToolRegistry
 from servicing.tools.loans import LOAN_TOOLS
@@ -38,6 +39,15 @@ DEMO_CUSTOMERS = {"C001": "Asha Rao", "C002": "Vikram Shah"}
 
 class LoginRequest(BaseModel):
     customer_id: str
+
+
+class VoiceOffer(BaseModel):
+    """Browser WebRTC offer. ICE candidates are gathered before sending, so no trickle/PATCH."""
+
+    sdp: str
+    type: str
+    pc_id: str | None = None
+    restart_pc: bool | None = None
 
 
 def _configure_logging() -> None:
@@ -58,7 +68,10 @@ def create_app(
     settings = settings or Settings()
     llm = llm or ScriptedLLM(ttft_s=settings.scripted_ttft_s)
     store = store or InMemorySessionStore()
+    registry = ToolRegistry(LOAN_TOOLS)
+    events = SessionEvents()
     mocks = {"loans": loans_mock.create_app(settings.mock_latency_scale)}
+    voice_tasks: set[asyncio.Task] = set()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -69,11 +82,23 @@ def create_app(
             }
         else:
             clients = {name: httpx.AsyncClient(base_url=settings.system_base_url(name)) for name in mocks}
-        gateway = Gateway(clients, timeout_s=settings.tool_timeout_s)
-        app.state.loans = LoansAdapter(gateway)
-        app.state.engine = Engine(llm, ToolRegistry(LOAN_TOOLS), max_rounds=settings.max_tool_rounds)
-        log.info("started: llm=%s backends=%s", llm.label, settings.backend_mode)
+        loans = LoansAdapter(Gateway(clients, timeout_s=settings.tool_timeout_s))
+        engine = Engine(llm, registry, max_rounds=settings.max_tool_rounds)
+        app.state.turns = TurnRunner(
+            store, engine, lambda cid: ToolDeps(customer_id=cid, loans=loans), events
+        )
+        app.state.webrtc = None  # created on first voice call, so text-only runs never load Pipecat
+        log.info(
+            "started: llm=%s backends=%s voice=%s",
+            llm.label,
+            settings.backend_mode,
+            "on" if settings.deepgram_api_key else "off (no DEEPGRAM_API_KEY)",
+        )
         yield
+        for task in list(voice_tasks):
+            task.cancel()
+        if app.state.webrtc is not None:
+            await app.state.webrtc.close()
         for client in clients.values():
             await client.aclose()
 
@@ -83,13 +108,23 @@ def create_app(
         app.mount(f"/mock/{name}", mock)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+    async def current_session_id(request: Request) -> str:
+        sid = request.session.get("sid")
+        if not sid or await store.get(sid) is None:
+            raise HTTPException(401, "login required")
+        return sid
+
     @app.get("/")
     async def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
 
     @app.get("/api/config")
     async def config() -> dict:
-        return {"llm": llm.label, "customers": [{"id": k, "name": v} for k, v in DEMO_CUSTOMERS.items()]}
+        return {
+            "llm": llm.label,
+            "voice": settings.deepgram_api_key is not None,
+            "customers": [{"id": k, "name": v} for k, v in DEMO_CUSTOMERS.items()],
+        }
 
     @app.post("/api/login")
     async def login(body: LoginRequest, request: Request) -> dict:
@@ -106,38 +141,75 @@ def create_app(
 
     @app.websocket("/ws/chat")
     async def chat(ws: WebSocket) -> None:
+        """Text input, plus every event for this session (text and voice turns) out to the UI."""
         sid = ws.session.get("sid")
         if not sid or await store.get(sid) is None:
             await ws.close(code=4401, reason="login required")
             return
         await ws.accept()
+        queue = events.subscribe(sid)
+
+        async def forward() -> None:
+            while True:
+                await ws.send_json(await queue.get())
+
+        forwarder = asyncio.create_task(forward())
         try:
             while True:
                 msg = await ws.receive_json()
                 text = str(msg.get("text", "")).strip()
-                if text:
-                    await _run_turn(ws, sid, text)
+                if not text:
+                    continue
+                try:
+                    async for _ in app.state.turns.run(sid, text, "text"):
+                        pass  # events reach the UI through the session's event stream
+                except SessionExpired:
+                    await ws.send_json({"type": "error", "message": "Session expired. Please sign in again."})
         except WebSocketDisconnect:
             pass
+        finally:
+            forwarder.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await forwarder
+            events.unsubscribe(sid, queue)
 
-    async def _run_turn(ws: WebSocket, sid: str, text: str) -> None:
-        # Stateless turn (ADR-0009): load, run, save with a version check.
-        session = await store.get(sid)
-        if session is None:
-            await ws.send_json({"type": "error", "message": "session expired"})
-            return
-        turn_id = uuid.uuid4().hex[:12]
-        start = time.perf_counter()
-        await ws.send_json({"type": "turn_start", "turn_id": turn_id})
-        deps = ToolDeps(customer_id=session.customer_id, loans=app.state.loans)
-        async for ev in app.state.engine.respond(session, text, deps):
-            await ws.send_json(ev.model_dump(mode="json"))
-        try:
-            await store.save(session)
-        except VersionConflict:
-            log.warning("session %s changed during turn %s; turn not saved", sid, turn_id)
-        await ws.send_json(
-            {"type": "turn_end", "turn_id": turn_id, "ms": round((time.perf_counter() - start) * 1000, 1)}
+    @app.post("/api/voice/offer")
+    async def voice_offer(body: VoiceOffer, request: Request) -> dict:
+        sid = await current_session_id(request)  # voice is bound to the same login as text (ADR-0008)
+        if settings.deepgram_api_key is None:
+            raise HTTPException(503, "Voice needs DEEPGRAM_API_KEY in .env")
+
+        from pipecat.transports.smallwebrtc.request_handler import (  # heavy: imported on first use
+            SmallWebRTCRequest,
+            SmallWebRTCRequestHandler,
         )
+
+        from servicing.voice.pipeline import run_voice_session
+
+        if app.state.webrtc is None:
+            app.state.webrtc = SmallWebRTCRequestHandler()
+        fillers = {spec.name: spec.filler for spec in registry.specs() if spec.filler}
+
+        async def start_session(connection) -> None:
+            task = asyncio.create_task(
+                run_voice_session(
+                    connection,
+                    session_id=sid,
+                    turns=app.state.turns,
+                    fillers=fillers,
+                    settings=settings,
+                    publish=lambda event: events.publish(sid, event),
+                )
+            )
+            voice_tasks.add(task)
+            task.add_done_callback(voice_tasks.discard)
+
+        answer = await app.state.webrtc.handle_web_request(
+            request=SmallWebRTCRequest(
+                sdp=body.sdp, type=body.type, pc_id=body.pc_id, restart_pc=body.restart_pc
+            ),
+            webrtc_connection_callback=start_session,
+        )
+        return answer
 
     return app

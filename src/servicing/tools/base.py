@@ -61,6 +61,9 @@ class ToolSpec:
     description: str
     args_model: type[BaseModel]
     fn: ToolFn
+    # Spoken before the tool runs when nothing has been said yet this turn (voice only).
+    # Set for tools that are slow enough to leave silence. Moves to pack config (ADR-0007).
+    filler: str | None = None
 
     def input_schema(self) -> dict:
         return self.args_model.model_json_schema()

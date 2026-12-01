@@ -2,7 +2,7 @@
 name = "servicing"
 version = "0.1.0"
 description = "Loan-servicing AI assistant (text + voice) on a reusable servicing runtime"
-requires-python = ">=3.12,<3.13"  # onnxruntime (voice VAD/turn models) has no newer wheels yet
+requires-python = ">=3.12,<3.13"  # matches the voice spike; onnxruntime (VAD/turn models) has no 3.15 wheels
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -10,6 +10,7 @@ dependencies = [
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "itsdangerous>=2.2",
+    "pipecat-ai[deepgram,silero,webrtc]>=1.17.0",
 ]
 
 [dependency-groups]

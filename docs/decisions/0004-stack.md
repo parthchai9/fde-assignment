@@ -24,12 +24,15 @@ Status: accepted    Date: 2026-12-01
   Text and voice use the same engine and session store in-process.
 - **Frontend.** One page: chat panel, mic button and answer cards (EMI table, payment list, action confirmation). Plain HTML, CSS and JS with no build step. Voice uses Pipecat's JS client, vendored as a single file if it can't load as an ES module.
 - **Tooling.**
-  - Python 3.12, pinned because onnxruntime (Silero/smart-turn) has no newer wheels, found in the spike.
+  - Python 3.12, pinned to match the voice spike. onnxruntime (Silero/smart-turn) has no wheels for 3.15, the version uv picked by default.
   - uv for environments.
   - pydantic and pydantic-settings for typed models and env config.
   - pytest for tests and ruff for lint and format.
   - A Makefile with `setup / run / test / bench`.
 - **Not decided here:** whether mock backends run in-process or as separate HTTP services. That's decision 6.
+
+## Amendment (2026-12-01, build)
+Voice in the browser uses the plain WebRTC API (`RTCPeerConnection`, about 60 lines in `app.js`) against our `/api/voice/offer` endpoint, not Pipecat's JS client. That removes the bundler risk named above. Transcripts and cards for voice turns travel over the same chat WebSocket as text turns, so Pipecat's RTVI client protocol is switched off.
 
 ## Trade-offs accepted
 - The UI is less polished than a React app. Product feel comes from answer cards, the confirmation flow and careful CSS.

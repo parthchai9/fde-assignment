@@ -54,6 +54,7 @@ class ToolFinished(BaseModel):
 EngineEvent = TextOut | ToolStarted | ToolFinished
 
 GIVE_UP = "Sorry, I couldn't complete that. Could you rephrase the question?"
+INTERRUPTED = " [interrupted by the customer]"
 
 
 class Engine:
@@ -70,19 +71,42 @@ class Engine:
         for _ in range(self._max_rounds):
             text: list[str] = []
             calls: list[ToolCall] = []
-            async for ev in self._llm.stream(SYSTEM_PROMPT, session.history, tools):
-                if isinstance(ev, TextDelta):
-                    text.append(ev.text)
-                    yield TextOut(text=ev.text)
-                else:
-                    calls = ev.calls
+            try:
+                async for ev in self._llm.stream(SYSTEM_PROMPT, session.history, tools):
+                    if isinstance(ev, TextDelta):
+                        text.append(ev.text)
+                        yield TextOut(text=ev.text)
+                    else:
+                        calls = ev.calls
+            except asyncio.CancelledError:
+                # Barge-in while speaking: keep what was said, marked, so the next turn has context.
+                session.history.append(AssistantMsg(text="".join(text) + INTERRUPTED))
+                raise
             session.history.append(AssistantMsg(text="".join(text), tool_calls=calls))
             if not calls:
                 return
 
             for call in calls:
                 yield ToolStarted(call_id=call.id, name=call.name)
-            outcomes = await asyncio.gather(*(self._run_tool(call, deps) for call in calls))
+            try:
+                outcomes = await asyncio.gather(*(self._run_tool(call, deps) for call in calls))
+            except asyncio.CancelledError:
+                # Barge-in while tools run: every tool call needs a result for the history to
+                # stay valid for the model. Reads are cancelled; actions are never cancelled
+                # once dispatched (ADR-0003), which the action flow will enforce.
+                for call in calls:
+                    session.history.append(
+                        ToolResultMsg(
+                            call_id=call.id,
+                            name=call.name,
+                            args=call.args,
+                            result=ToolResult(
+                                status=ToolStatus.UNAVAILABLE, error="cancelled: customer interrupted"
+                            ),
+                        )
+                    )
+                session.history.append(AssistantMsg(text=INTERRUPTED.strip()))
+                raise
             for call, (result, ms) in zip(calls, outcomes, strict=True):
                 session.history.append(
                     ToolResultMsg(call_id=call.id, name=call.name, args=call.args, result=result)
