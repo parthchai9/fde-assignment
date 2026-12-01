@@ -1,5 +1,5 @@
 # FDE Take-Home — Blue Machines
-Status: depth phase. Two workflows run on one shared runtime, over text and live voice: home loans (three journeys, two confirmed actions) and credit cards (one journey, one confirmed action). Each is a workflow pack, a folder of config. Six mock backend systems sit behind them. The LLM step is scripted until Claude is wired in. Measurement is still to come (see [docs/plan.md](docs/plan.md)).
+Status: depth phase. Two workflows run on one shared runtime, over text and live voice: home loans (three journeys, two confirmed actions) and credit cards (one journey, one confirmed action). Each is a workflow pack, a folder of config. Six mock backend systems sit behind them. The LLM is Google Gemini when `GEMINI_API_KEY` is set (free tier), and a scripted stand-in otherwise. Latency and failure measurements are in [docs/latency.md](docs/latency.md).
 
 ## Setup
 Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`). It installs Python 3.12 and all dependencies.
@@ -32,12 +32,14 @@ Sign in as a synthetic customer (Asha Rao has the richer data) and try the journ
 | Key | Without it | With it |
 |---|---|---|
 | none | Text chat in **scripted mode** (UI banner): replies routed by keyword; tools, backend calls and every figure are real code | — |
+| `GEMINI_API_KEY` | Scripted replies | **Gemini** (`gemini-3.5-flash-lite`, minimal thinking) chooses tools and words the answers. Change the model with `SERVICING_GEMINI_MODEL`; force scripted with `SERVICING_LLM=scripted` |
 | `DEEPGRAM_API_KEY` | No mic button | **Voice**: click 🎙, allow the mic, talk. Interrupt the bot any time. Transcripts and cards appear in the chat |
-| `ANTHROPIC_API_KEY` | Scripted replies | Claude (wired in a later phase) |
 
 **Failure on cue.** Open **Dev panel** (top right) to switch any backend system to `slow`, `flaky` or `down`. Answers degrade honestly: partial results, cached policy clauses labelled as cached, a breaker that opens after repeated failures and then fails fast. The panel shows breaker states and every backend call with its attempt and outcome.
 
 For actions, set `serviceops` to `slow` before confirming: the request is made but its reply arrives after the timeout. The app then looks the request up by its key instead of sending it again, and reports it done (marked *reconciled* in the audit trail). Set it to `down` and the customer is told that nothing was submitted.
+
+**Tracing.** Every turn is one OpenTelemetry trace: model rounds (with time to first token), tools, each backend attempt, the number check and action steps. Click a turn's time in the chat for its timeline in the Dev panel; log lines carry the trace ID. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to also send traces to Jaeger or similar.
 
 Voice works best in Chrome. Use headphones or speakers. An echo guard stops the bot from hearing itself.
 
@@ -46,6 +48,10 @@ Voice works best in Chrome. Use headphones or speakers. An echo guard stops the 
 make test         # all tests, key-free
 make smoke        # end-to-end smoke test only
 make evals        # every pack's evals.yaml: tool selection, figures, grounding (scripted LLM: proves the harness, not model accuracy)
+uv run --env-file .env python bench/evals.py --llm gemini --pause-s 12 --save   # the same against Gemini (free tier: keep the pauses)
+make bench        # mocked latency bench: journeys, per-stage timings, failure matrix
+make load         # concurrency ramp in one process
+make report       # regenerate docs/latency.md from bench/results/
 make lint
 make voice-check  # headless voice run against a running app: synthesized speech in, transcript and timings out (needs DEEPGRAM_API_KEY)
 ```

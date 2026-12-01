@@ -52,6 +52,15 @@ How the number-grounding check (item 3) and the check set (item 7) work in the b
   - Identifiers such as HL-20931, PP-1 or SR-10001 are not figures.
   - An amount of ₹100 or more may be rounded to the rupee. Smaller values (rates, months, counts) must match exactly, so 9% doesn't pass for 9.25%.
 - **On failure.** The sentence is dropped and logged as a violation, which the dev panel shows. Conversation history keeps only what the customer got. If every sentence is dropped, the customer is told the figures are on the cards.
+- **Tuning from the first real-model runs (Gemini).** It found:
+  - **A real error, caught:** a wrong due date.
+  - **False alarms, now fixed:**
+    - Markdown list numbers ("1.") were read as figures. Numbering at the start of a line is now ignored.
+    - Whole-rupee amounts written by cutting off the paise rather than rounding (₹1,44,173 for 1,44,173.62) were rejected. Any whole-rupee figure within ₹1 is now accepted, for amounts of ₹100 or more.
+  - **A gap, now closed:** figures written as words ("two days late", "twelve months") went unchecked. Number words from two upward are now checked. "One" is left out because it is too often not a figure.
+  - **A total the model computed itself** (fee plus GST): the tool now returns it.
+  - **Prompt:** replies are now asked to be plain sentences, because markdown showed as raw asterisks and is wrong for speech.
+- **Check-set rules.** All expected tools must be called. Extra read calls pass, but an extra `propose_` call fails: the model tried to start an action the question didn't call for. Expected figures are compared by value, with the same normalisation as the check. Two card cases expected figures their question didn't ask for, and were corrected after review.
 - **Check set.** It lives in each pack's `evals.yaml`, so a new workflow brings its own. `make evals` reports tool selection, missing figures and grounding violations, labelled with the LLM used. With the scripted LLM, 13 of 13 cases pass with 0 violations (from a run). That proves the harness and the journeys, not model accuracy. The real-Claude run is still to come.
 
 ## Trade-offs accepted

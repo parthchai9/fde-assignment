@@ -58,6 +58,22 @@ Status: accepted    Date: 2026-12-01
 - **Every result file records:** git commit, machine, date, mocked or real for each stage, model and provider, N and warmup.
 - **`docs/latency.md`** tables are generated from result files by a script, never hand-edited.
 
+## Amendment (2026-12-01, build)
+- **Tracing as decided (option D).**
+  - `servicing/telemetry.py` installs an OpenTelemetry SDK provider with an in-process buffer, indexed by trace, that feeds the dev-panel timeline and the bench. It can also write a JSONL file (`SERVICING_TRACE_FILE`), and exports over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set and the exporter is installed.
+  - Spans: `turn` (the root; first-sentence time), `llm` per model round (time to first token, tool-call count, number-check cost and drops), `tool`, `backend` per attempt (system, operation without IDs, attempt, outcome, breaker state; calls refused by an open breaker get a zero-length span) and `action`.
+  - Log lines carry `trace=<id>`; turn events carry the trace ID to the UI.
+- **Each turn is a root trace.** FastAPI 0.165 traces requests and WebSocket connections natively. Without a root, every turn on one connection would share its trace. The mock systems turn FastAPI's telemetry off: they stand in for external services, and calls are timed from the caller's side.
+- **Mock latency varies.** Each call's latency is log-normal around its base (sigma 0.3, capped at 3×, seeded per system), so percentiles mean something. The spread is synthetic and labelled so.
+- **Harness.** The bench and load test share `bench/harness.py`:
+  - `make bench`: journeys from the packs' check sets plus an action submission, over loopback HTTP, then the failure matrix.
+  - `make load`: a concurrency ramp in one process.
+  - `bench/voice_check.py --save`: client-side reply and barge-in timing with real Deepgram.
+  - `bench/voice_cpu.py`: local voice-model CPU.
+  - `bench/evals.py --save`: the check set against a real model.
+  Every result file records commit, machine, date and what was real or mocked. `make report` generates `docs/latency.md` from the newest files.
+- **Not built yet:** Pipecat's own voice-stage spans aren't joined to the turn trace. Pipecat's per-stage breakdown is captured per turn in the voice results instead, as this decision's fallback allowed.
+
 ## Trade-offs accepted
 - OpenTelemetry SDK setup and a custom exporter, instead of plain logs.
 - The dev-panel timeline is a simple per-turn view, not a trace search tool. Jaeger covers that when needed.

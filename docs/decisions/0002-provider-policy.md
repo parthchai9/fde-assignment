@@ -29,6 +29,13 @@ Status: accepted    Date: 2026-12-01
 - **Key-free mode:** `make test` and `make bench` (labelled mocked) run with no keys. They use a scripted LLM keyed by intent and fake STT/TTS. The demo and `make bench-real` need keys, and the README says so.
 - **Data:** only synthetic customer data is ever sent to providers.
 
+## Amendment (2026-12-01, build): Gemini instead of Claude
+- **Why.** The owner has no Anthropic credits, and found a free Gemini tier. The engine depends only on the LLM interface (`stream(system, history, tools)`), so this is a new adapter (`runtime/gemini_llm.py`, google-genai SDK) and one setting, not an engine change. Claude stays the documented production choice; its adapter is the same shape.
+- **Selection.** `SERVICING_LLM=auto` uses Gemini when `GEMINI_API_KEY` is set and the scripted stand-in otherwise. Tests and the mocked bench stay key-free.
+- **Model.** Chosen from what the free key could reach on the day, by measured first-token time on a short prompt: several models returned 503 (overloaded), timed out, or were closed to new users. `gemini-3.5-flash-lite` with minimal thinking answered fastest and passed most of the check set. Thinking is set by level, because the Gemini 3 models reject a zero thinking budget. Every measurement records the model ID.
+- **What the free tier changes.** Rate limits and overloads are routine, so model failures are now handled in the engine: an error, or no output for `SERVICING_LLM_STALL_TIMEOUT_S` (12 s), ends the turn with a short "can't answer right now" reply instead of hanging. The SDK's own silent retries had otherwise left a turn waiting for minutes. A paid tier, or a second provider as fallback (this decision's option B), is the production fix.
+- **Thought signatures.** Tool calls keep the provider's opaque signature in session history and send it back, as Gemini's thinking models require.
+
 ## Trade-offs accepted
 - About 0.5 day spent on interfaces and fakes.
 - The same-vendor LLM fallback does not survive a vendor-wide outage. Cross-vendor fallback is a config change but is not integrated.

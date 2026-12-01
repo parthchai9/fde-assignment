@@ -5,8 +5,8 @@ Deadline: TBD | Build phase: started (2026-12-01) | Build time budget: ~3 days (
 - [x] 0 Discovery: /kickoff, fill requirements.md
 - [x] 1 Decisions: settle the items below as ADRs (12 is written last, from the ADRs)
 - [x] 2 Walking skeleton: thinnest end-to-end path, fakes everywhere, one-command run (J1 over text and voice, branch build/walking-skeleton)
-- [ ] 3 Depth: build the parts that show judgment
-- [ ] 4 Measure: latency harness, real numbers
+- [x] 3 Depth: build the parts that show judgment (J2, J3, actions, workflow packs, cards workflow, number check)
+- [x] 4 Measure: latency harness, real numbers (docs/latency.md, generated; Gemini free tier as the LLM, ADR-0002 amendment)
 - [ ] 5 Write-up and demo prep: /writeup, README, demo script
 - [ ] 6 Curveball rehearsal: /curveball several times
 
