@@ -50,7 +50,7 @@ FAILURES = [
 async def journeys(n: int, warmup: int, spans: telemetry.SpanBuffer) -> dict[str, Any]:
     out: dict[str, Any] = {}
     all_turns: list[dict] = []
-    async with runtime(ScriptedLLM(ttft_s=0), transport="http") as rt:
+    async with runtime(ScriptedLLM(ttft_s=0)) as rt:
         cases = [(p.id, c.id, c.customer, c.turns) for p in rt.packs.values() for c in p.evals] + EXTRA
         for pack, case_id, customer, turns in cases:
             measured = []
@@ -92,7 +92,7 @@ async def journeys(n: int, warmup: int, spans: telemetry.SpanBuffer) -> dict[str
 async def failure(system: str, pack: str, customer: str, question: str, mode: FaultProfile, turns: int, spans) -> dict:
     """Consecutive turns while one system misbehaves, from a healthy start (breaker closed, the
     policy cache warm), as consecutive customers would see during an incident."""
-    async with runtime(ScriptedLLM(ttft_s=0), transport="http") as rt:
+    async with runtime(ScriptedLLM(ttft_s=0)) as rt:
         warm = await rt.store.create(customer, pack)
         await run_turn(rt, warm.id, question)
         rt.faults.set(system, mode)

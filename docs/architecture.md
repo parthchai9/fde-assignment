@@ -328,7 +328,7 @@ Each was decided before building, with options compared. The ADRs hold the full 
 |---|---|---|---|
 | Query engine ([0005](decisions/0005-query-engine.md)) | LLM tool loop over deterministic, sourced tools and policy rules evaluated in code, plus a check that every figure came from a tool | **RAG over policy documents:** lock-ins and charges are conditions to evaluate, not passages to retrieve. **An intent router with coded journeys:** fails on compound and changed-intent questions. **Plan-then-execute:** an extra model call every turn. | More model round trips than a router. Correctness rests on tools and the check, not the prompt. |
 | Voice ([0003](decisions/0003-voice-architecture.md)) | Cascaded speech-to-text → our engine → text-to-speech on Pipecat | **Speech-to-speech model:** a second brain that diverges from text, and its stages are hidden. **Hand-built pipeline:** a day of plumbing and barge-in race conditions. **Push-to-talk:** no barge-in. | We own echo handling and end-of-turn tuning, and both show in the measurements. |
-| Integration ([0006](decisions/0006-integration-layer.md)) | Mock systems as HTTP services behind one gateway with timeouts, read-only retries, a per-system breaker, a last-good cache for policy, and idempotent writes | **In-process mock classes:** no real timeouts or contracts. **WireMock or Toxiproxy:** needs Docker, and stateful replay is awkward. | The mocks share the app's process and CPU. The load test says so. |
+| Integration ([0006](decisions/0006-integration-layer.md)) | Mock systems as HTTP services behind one gateway with timeouts, read-only retries, a per-system breaker, a last-good cache for policy, and idempotent writes | **In-process mock classes:** no real timeouts or contracts. **WireMock or Toxiproxy:** needs Docker, and stateful replay is awkward. | For local runs the mocks are mounted in the app's process. The load test runs them as a separate server, so they don't share the app's CPU. |
 | Reuse ([0007](decisions/0007-workflow-pack.md)) | Workflow packs: YAML naming shared typed tools, actions and rule types, validated at startup | **Code-only packs:** the boundary between platform and workflow is only a convention. **Fully generic config with formulas:** correctness risk and a roadmap, not a product. | YAML refactors less easily than code. Logic stays in Python, and validation catches bad references. |
 | Guardrails ([0008](decisions/0008-security-and-guardrails.md)) | Enforced in runtime code: identity from the session, no customer parameter on any tool, ownership checked by the backends, tools that can only propose, confirmation recognised in code, audit | **Prompt-only rules:** one injection breaks them. **An LLM safety classifier:** extra latency, kept for later. **A policy engine:** overkill for one customer acting on their own accounts. | Off-policy *wording* isn't blocked at runtime. *Actions* and *data access* are. |
 | State and scale ([0009](decisions/0009-session-state-and-scale.md)) | Stateless turns, a session-store interface (in memory now), versioned saves, one turn at a time per session | **No abstraction:** scaling would mean rewriting state. **Redis now:** breaks the one-command run. **Event sourcing:** over-built. | One instance in the demo. The multi-instance pieces are designed, not built. |
@@ -358,16 +358,18 @@ Each failure is demoable from the dev panel. Each backend can be set to `slow`, 
 ## Latency
 From [latency.md](latency.md), generated from result files, so figures aren't retyped by hand. Runs: 2026-12-01 on an Apple M4. Each section of latency.md states what was real and what was mocked.
 
-- **The runtime is not the bottleneck.** With mocked backends and a zero-latency scripted model, the runtime adds 1.2 ms at p50 and 2.0 ms at p95 per turn, and the number check costs 0.4 ms at p95. The rest is waiting on backend calls.
+- **The runtime is not the bottleneck.** With mocked backends and a zero-latency scripted model, the runtime adds 1.1 ms at p50 and 1.9 ms at p95 per turn, and the number check costs 0.3 ms at p95. The rest is waiting on backend calls.
 - **Real model (Gemini `gemini-3.5-flash-lite`, minimal thinking).** Each of the 13 check-set questions was run once. Results: tool selection 12/13, expected figures 11/13, no sentences dropped by the number check, turn time 1,921 ms at p50 and 2,740 ms at p95. The failures are real model misses, listed case by case in latency.md.
 - **Voice, real Deepgram and Gemini.** 3 runs, small N: indicative only.
   - Reply latency, from the end of the caller's speech to the bot's first audio: 3,265 ms at p50 and 4,046 ms at p95.
   - Barge-in, until the bot's audio stops: 1,123 ms at p50.
   - The biggest contributor is the model and tool loop, usually two model round trips. Speech-to-text and speech synthesis are a few hundred ms each, per Pipecat's breakdown.
-- **Load, one process.** Scripted model with simulated timing, mocks in process.
-  - At 500 concurrent conversations: 85.3 turns/s, with the runtime adding 17.9 ms at p95.
-  - At 1,000: throughput levels off (120.2 turns/s), event-loop lag reaches 264 ms at p95, and the runtime adds 401 ms at p95.
-  - So one process saturates between 500 and 1,000 conversations.
+- **Load.** The real app process, as `make run` starts it, with a scripted model on simulated timing. The mock systems and the simulated customers run in their own processes. Each customer signs in, opens the chat and asks a few questions.
+  - At 250 concurrent conversations: 42.3 turns/s, no partial answers, the runtime adding 7.7 ms at p95, and 9.7 ms of app CPU per turn.
+  - At 300: 46.2 turns/s, still no partial answers, with turn p50 up to 2,207 ms.
+  - At 350 it is saturated: turn p50 3,419 ms, and 4% of answers partial, because the busy process times out its own backend calls.
+  - So one process saturates between 300 and 350 conversations on this laptop.
+  - Two processes at 250 each give 83.1 turns/s, against 84.6 expected from one: they scale almost linearly. At 300 each they saturate, so the knee is a soft limit.
 - **Voice CPU.** The end-of-turn model costs 74.0 ms of CPU per check. Derived from that: about 28 concurrent calls per core for the two local voice models, pessimistic because the test audio pauses often.
 
 **What I'd change first:**
@@ -376,12 +378,13 @@ From [latency.md](latency.md), generated from result files, so figures aren't re
 3. Barge-in that stops on voice activity and resumes if the speech was echo.
 4. End-of-turn tuning, so "My EMI went up this month. … Why is that?" stays one turn.
 
-All eight findings are in [latency-findings.md](latency-findings.md).
+All ten findings are in [latency-findings.md](latency-findings.md).
 
 ## Production path
 Decided in [ADR-0012](decisions/0012-production-story.md). It covers what changes for a real deployment, in order. Each item has a decision behind it, and the state and storage changes are detailed under *Data and state* above.
 1. **Scale out.**
-   - Run several stateless app processes per host behind a load balancer. The load test puts one process's limit between 500 and 1,000 conversations.
+   - Run several stateless app processes per host behind a load balancer, each kept well below its knee. The load test puts one process's limit at a few hundred conversations on a laptop, and shows two processes doubling throughput. Re-measure on Linux hosts before final sizing.
+   - Cap concurrent turns per process (admission control), so overload is queued or shed at the load balancer instead of showing up as backend timeouts.
    - Move sessions to Redis, with a per-session lock and pub/sub for UI events (designed, not built), and the audit log to Postgres.
    - Run voice workers as a separate CPU-sized tier, with sticky routing per call.
 2. **Real systems.** Point the adapters at the lender's APIs, behind its own auth (mTLS or OAuth), and tune timeouts and breakers per operation from production traces.

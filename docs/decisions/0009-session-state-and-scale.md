@@ -73,3 +73,19 @@ Status: accepted    Date: 2026-12-01
 - Durable stores for audit and action records, separate from session state, with retention rules.
 - Admission control and backpressure based on provider rate limits: queue or shed load before hitting LLM, STT or TTS limits, rather than failing mid-conversation.
 - Per-tenant quotas and cost tracking per conversation.
+
+## Amendment (2026-12-02, measurement): the load test runs the real app in separate processes
+- **Why.** The first load test ran the runtime and the mock systems on one event loop, in one process. So its knee measured the runtime plus six mock systems, and it left out sign-in, the WebSocket and logging. ADR-0006 named this trigger ("the load test shows the in-process mocks distorting engine latency: then run them as separate processes").
+- **What changed** (`bench/load.py`, `bench/mock_server.py`):
+  - The app runs as `make run` starts it, one process per instance.
+  - The mocks run in their own server with several workers.
+  - Separate load-generator processes act as customers making visits: sign in, open the chat WebSocket, ask a few journeys.
+  - CPU is measured per process, so a step where the harness was the limit is flagged.
+  - `make load-scaleout` runs the same against two app processes.
+- **What it found** ([latency-findings.md](../latency-findings.md), findings 4, 9 and 10):
+  - One process saturates well below the earlier estimate, once every turn carries its real costs.
+  - Past the knee, overload shows up as backend timeouts and open breakers, that is, as partial answers.
+  - Two processes give twice the throughput.
+  - Two defaults needed setting: the backend connection pool, now `SERVICING_BACKEND_POOL_SIZE`, and the host's listen queue.
+  - On macOS, uvloop accepted connections too slowly under load, so the test uses the asyncio loop.
+- **Effect on this decision.** The "What would change this decision" trigger has fired: one process saturates well below 1,000 conversations, so multiple processes, and with them the Redis session store, are required for the target, not optional. Admission control per process moves from the production note to the production path (ADR-0012).

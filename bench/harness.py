@@ -1,11 +1,10 @@
-"""Shared setup for the bench and load scripts: the real runtime (engine, tools, gateway, action
-flow) against the mock systems, with tracing on, plus run metadata and percentile helpers.
+"""Shared helpers for the bench scripts: the real runtime (engine, tools, gateway, action flow)
+against the mock systems with tracing on (the bench), per-turn metrics from a trace, run
+metadata and percentiles.
 
-Two backend transports:
-- "http": the mocks behind a real uvicorn server on loopback, so each backend call is a real
-  HTTP request (the bench).
-- "asgi": in-process ASGI transport, no sockets (the load test, so the client's connection
-  pool isn't what saturates). Either way the mocks share this process (ADR-0006, ADR-0009).
+The bench serves the mocks from a uvicorn server on loopback inside its own process, so each
+backend call is a real HTTP request. That is fine for the bench, which runs one turn at a time;
+the load test runs the mocks and the app in separate processes instead (bench/load.py).
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 import uvicorn
@@ -55,24 +54,14 @@ class Runtime:
 
 
 @contextlib.asynccontextmanager
-async def runtime(
-    llm: LLM, *, transport: Literal["http", "asgi"], settings: Settings | None = None
-) -> AsyncIterator[Runtime]:
+async def runtime(llm: LLM, *, settings: Settings | None = None) -> AsyncIterator[Runtime]:
     settings = settings or Settings(_env_file=None)
     packs = load_default_packs(settings.packs_dir)
     faults = FaultInjector(latency_scale=settings.mock_latency_scale, seed=settings.fault_seed)
     apps = assembly.mock_apps(faults, packs)
     async with contextlib.AsyncExitStack() as stack:
-        if transport == "http":
-            base = await stack.enter_async_context(
-                _serve(Starlette(routes=[Mount(f"/{n}", a) for n, a in apps.items()]))
-            )
-            clients = {n: httpx.AsyncClient(base_url=f"{base}/{n}") for n in apps}
-        else:
-            clients = {
-                n: httpx.AsyncClient(transport=httpx.ASGITransport(app=a), base_url=f"http://{n}")
-                for n, a in apps.items()
-            }
+        base = await stack.enter_async_context(_serve(Starlette(routes=[Mount(f"/{n}", a) for n, a in apps.items()])))
+        clients = {n: httpx.AsyncClient(base_url=f"{base}/{n}") for n in apps}
         for client in clients.values():
             stack.push_async_callback(client.aclose)
         gateway = Gateway(

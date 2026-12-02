@@ -65,3 +65,7 @@ Status: accepted    Date: 2026-12-01
 - A shared circuit-breaker and rate-limit state across instances (e.g. Redis), plus per-system concurrency limits to protect fragile backends.
 - Asynchronous actions through a durable outbox or queue, with reconciliation jobs for "status unknown" results.
 - Response caching with explicit freshness rules for each data type, and a change feed where systems offer one.
+
+## Amendment (2026-12-02, measurement)
+- The trigger above fired: the in-process mocks distorted the load test. The load test now runs the mocks as a separate server (`bench/mock_server.py`), as this decision allowed; local runs and tests keep them in process. Details in the ADR-0009 amendment.
+- The load test also showed the gateway's connection pools needed sizing: httpx keeps only a few idle connections per system by default, so under load most calls opened a new connection. The pool size is now a setting (`SERVICING_BACKEND_POOL_SIZE`, latency finding 10).

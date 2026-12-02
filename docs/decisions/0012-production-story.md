@@ -13,7 +13,7 @@ Status: accepted    Date: 2026-12-01
 - What was measured ([latency.md](../latency.md)):
   - the runtime adds a few milliseconds per turn;
   - the model dominates voice reply time;
-  - one process saturates between 500 and 1,000 concurrent conversations on the load test;
+  - one app process saturates at a few hundred concurrent conversations on the load test, and two processes give twice the throughput (ADR-0009 amendment, 2026-12-02);
   - the end-of-turn model dominates voice CPU;
   - on the free tier, the model provider is the main reliability risk.
 - Not disclosed by Blue Machines, so not assumed: their hosting, routing, vendors, volumes and compliance mechanics (context.md).
@@ -34,7 +34,7 @@ Status: accepted    Date: 2026-12-01
    - Redis pub/sub behind `SessionEvents`;
    - a Postgres `AuditLog`, append-only, carrying the trace ID.
    Then rerun `make bench` and `make load` to measure the store's cost per turn, which is not measured yet.
-2. **Scale out.** Several app processes per host behind a load balancer, sized from the load test's per-process knee, with headroom. Voice workers become their own CPU-sized tier, sized from the measured end-of-turn CPU, with sticky routing per call.
+2. **Scale out.** Several app processes per host behind a load balancer, sized from the load test's per-process knee, with headroom. Each process caps its concurrent turns (admission control), and the load balancer queues or sheds the rest, so overload doesn't show up as backend timeouts and open breakers (latency finding 4). Connection pools to the backends and the hosts' listen queues are sized deliberately (finding 10). Voice workers become their own CPU-sized tier, sized from the measured end-of-turn CPU, with sticky routing per call.
 3. **Model reliability** (ADR-0002):
    - a paid tier;
    - a second provider as fallback through the same interface;
@@ -58,7 +58,7 @@ Status: accepted    Date: 2026-12-01
 ## Trade-offs accepted
 - Operating Redis and Postgres, and writing the two multi-instance pieces, rather than lifting and shifting.
 - Sticky routing for voice calls: a lost instance drops its live calls, but the conversation resumes from the store on reconnect.
-- The sizing note rests on a load test whose mocks shared the app's CPU, so it is pessimistic for the runtime alone. Provider limits and cost per conversation still have to be added from provider documentation.
+- The sizing note rests on a load test run on one laptop, with simulated model and backend latency and the asyncio event loop (uvloop was not usable on macOS under load; finding 9). It should be repeated on Linux hosts like production's before final sizing. Provider limits and cost per conversation still have to be added from provider documentation.
 
 ## What would change this decision
 - **Measured store cost per turn is not small next to model time** (step 1's bench run): keep hot session state on the instance holding the conversation, with sticky routing, and write through to the store asynchronously.

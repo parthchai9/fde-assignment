@@ -35,7 +35,7 @@ def setup_block(path: Path, r: dict) -> list[str]:
         f"- **Run:** {r['date']}, commit `{r['git_commit']}`{' (uncommitted changes)' if r['git_dirty'] else ''}",
         f"- **Machine:** {m['processor']}, {m['cpus']} CPUs, {m['platform']}, Python {m['python']}",
     ]
-    names = {"llm": "LLM", "stt_tts": "STT and TTS"}
+    names = {"llm": "LLM", "stt_tts": "STT and TTS", "load_generators": "Load generators"}
     lines += [f"- **{names.get(k, k.capitalize())}:** {v}" for k, v in r["labels"].items()]
     return lines
 
@@ -113,22 +113,164 @@ def bench_section(path: Path, r: dict) -> list[str]:
     return out + [""]
 
 
+def latest_load(scale_out: bool) -> tuple[Path, dict[str, Any]] | None:
+    """The newest load run on one app process, or on several (the scale-out run)."""
+    for f in sorted(RESULTS.glob("load-*.json"), reverse=True):
+        r = json.loads(f.read_text())
+        if (r.get("apps", 1) > 1) == scale_out:
+            return f, r
+    return None
+
+
+SATURATION_RISE = 1.25  # turn p50 this many times its light-load value
+SATURATION_PARTIAL = 0.01  # or more than this share of answers partial
+LIGHT_LOAD_MIN_TURNS = 30
+
+
+def partial_share(s: dict) -> float:
+    return s["partial_answers"] / s["turns"] if s["turns"] else 0.0
+
+
+def light_load(steps: list[dict]) -> dict | None:
+    return next((s for s in steps if s["turns"] >= LIGHT_LOAD_MIN_TURNS), None)
+
+
+def is_saturated(s: dict, base_p50: float) -> bool:
+    return bool(
+        s["turn_ms"]["p50"] > base_p50 * SATURATION_RISE or partial_share(s) > SATURATION_PARTIAL or s["failures"]
+    )
+
+
+def saturation(steps: list[dict]) -> str:
+    """Where one process saturates, by a stated rule, computed from the steps."""
+    light = light_load(steps)
+    if light is None:
+        return "Too few turns at light load to judge saturation."
+    base = light["turn_ms"]["p50"]
+    rule = (
+        f"Saturation rule: a step is saturated when its turn p50 is more than "
+        f"{round((SATURATION_RISE - 1) * 100)}% above the light-load value ({ms(base)} ms at {light['users']} "
+        f"conversations), more than {SATURATION_PARTIAL:.0%} of its answers are partial, or any conversation fails."
+    )
+
+    for prev, s in zip(steps, steps[1:], strict=False):
+        if s["users"] > light["users"] and is_saturated(s, base):
+            return (
+                f"{rule} The first saturated step is **{s['users']}** conversations (turn p50 "
+                f"{ms(s['turn_ms']['p50'])} ms, {partial_share(s):.0%} partial, {s['failures']} failed); the last "
+                f"step before it is **{prev['users']}** ({prev['turns_per_s']} turns/s, turn p50 "
+                f"{ms(prev['turn_ms']['p50'])} ms, app CPU {prev['app_cpu_pct_of_one_core'][0]}% of one core). So "
+                f"one app process saturates between {prev['users']} and {s['users']} concurrent conversations on "
+                "this machine."
+            )
+    return f"{rule} No step reached it, up to {steps[-1]['users']} conversations."
+
+
+def harness_cpu(s: dict) -> str:
+    flag = " ⚠" if s["limited_by_harness"] else ""
+    return f"{s['mock_cpu_pct_max_worker']} / {s['generator_cpu_pct_max']}{flag}"
+
+
+LOAD_INTRO = [
+    "Columns, all per step:",
+    "- *App CPU*: averaged over the whole step, including its last seconds while in-flight turns finish, so it "
+    "understates how busy a saturated process is. *App CPU per turn* is the app's CPU time divided by the turns "
+    "it completed: turns per second per core is 1,000 divided by it, while a step is not saturated. It is high "
+    "at very light load, where the process's fixed background work is spread over few turns, and falls again "
+    "once most answers are partial, because a refused backend call costs little.",
+    "- *Partial*: answers where a backend call failed or was refused (timeout, open breaker). Under overload "
+    "this is the first symptom: a saturated process times out its own backend calls, and the breakers then open "
+    "against healthy backends.",
+    "- *Turn*, *First sentence*, *Connect*: timed by the simulated customer: from sending the text to the end "
+    "of the reply, to the first sentence, and from signing in to the chat being open.",
+    "- *Wait outside the turn*: that client turn time minus the app's own turn time: queueing inside a busy "
+    "process, plus the WebSocket.",
+    "- *Runtime-added*: the turn minus model time minus waiting on tools, from the app's traces (the most recent "
+    "turns of each step, fetched after it).",
+    "- *Harness CPU*: the busiest mock-server worker and the busiest load generator, as % of one core; ⚠ marks a "
+    "step where either passed 80%, so the harness may have limited it.",
+    "- *Failures*: visits that broke (connection errors, timeouts).",
+]
+
+
 def load_section(path: Path, r: dict) -> list[str]:
     out = ["## Load: concurrent conversations in one process (`make load`)", ""]
     out += setup_block(path, r)
     out += [
-        f"- **Shape:** each simulated customer holds conversations back to back (read-only journeys from both packs, "
-        f"fresh session each), pausing about {r['think_s']} s between turns; {r['step_s']} s per step.",
+        f"- **Shape:** each simulated customer makes back-to-back visits: sign in, open the chat WebSocket, then "
+        f"{r['journeys_per_visit']} read-only journeys from both packs in one session, pausing about {r['think_s']} s "
+        f"between turns; {r['step_s']} s per step. All processes share the machine above (nice {r['nice']}).",
         "",
-        "| Conversations | Turns/s | CPU (% of one core) | Turn p50 / p95 | First sentence p50 / p95 | "
-        "Runtime-added p50 / p95 / p99 | Event-loop lag p95 / p99 |",
-        "|---|---|---|---|---|---|---|",
+        *LOAD_INTRO,
+        "",
+        "| Conversations | Turns/s | App CPU (% of one core) | App CPU per turn (ms) | Partial | Turn p50 / p95 | "
+        "First sentence p50 / p95 | "
+        "Connect p50 / p95 | Wait outside the turn p95 / p99 | Runtime-added p50 / p95 / p99 | "
+        "Harness CPU (mocks / generators) | Failures |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in r["steps"]:
         out.append(
-            f"| {s['users']} | {s['turns_per_s']} | {s['cpu_pct_of_one_core']} | {pct(s['turn_ms'], ('p50', 'p95'))} | "
-            f"{pct(s['first_text_ms'], ('p50', 'p95'))} | {pct(s['engine_added_ms'])} | "
-            f"{pct(s['loop_lag_ms'], ('p95', 'p99'))} |"
+            f"| {s['users']} | {s['turns_per_s']} | {s['app_cpu_pct_of_one_core'][0]} | {s['app_cpu_ms_per_turn']} | "
+            f"{partial_share(s):.0%} | "
+            f"{pct(s['turn_ms'], ('p50', 'p95'))} | {pct(s['first_text_ms'], ('p50', 'p95'))} | "
+            f"{pct(s['connect_ms'], ('p50', 'p95'))} | {pct(s['wait_ms'], ('p95', 'p99'))} | "
+            f"{pct(s['engine_added_ms'])} | {harness_cpu(s)} | {s['failures']} |"
+        )
+    out += [
+        "",
+        saturation(r["steps"]),
+        "",
+        "### Where turn time goes under load (from the sampled traces, ms)",
+        "",
+        "The model is simulated: it sleeps before each word, so when the event loop runs late every word is late, "
+        "and model time grows with load although no model is slower. Backend calls are timed by the app, so they "
+        "include its own queueing.",
+        "",
+        "| Conversations | Model p50 | Waiting on tools p50 | Backend call p50 / p95 | Runtime-added p95 |",
+        "|---|---|---|---|---|",
+    ]
+    for s in r["steps"]:
+        out.append(
+            f"| {s['users']} | {ms(s['llm_ms']['p50'])} | {ms(s['tool_wall_ms']['p50'])} | "
+            f"{pct(s['backend_call_ms'], ('p50', 'p95'))} | {ms(s['engine_added_ms']['p95'])} |"
+        )
+    return out + [""]
+
+
+def scale_out_section(path: Path, r: dict, single: dict | None) -> list[str]:
+    n = r["apps"]
+    out = [f"## Scale-out: {n} app processes (`make load-scaleout`)", ""]
+    out += setup_block(path, r)
+    out += [
+        f"- **Shape:** as in *Load*, with customers spread evenly over {n} app processes, as a load balancer would "
+        "spread them. The processes share nothing but the mock systems. All processes share the machine above.",
+        "",
+        f"*Expected* is {n} × the turns/s of one process at the same per-process load, from the *Load* run above; "
+        "*Scaling* is measured turns/s divided by that. Where the single process was already saturated at that load "
+        "(by the rule under *Load*), the comparison is between two overloaded states and no ratio is given.",
+        "",
+        "| Conversations | Per process | Turns/s | Expected | Scaling | App CPU each (% of one core) | Partial | "
+        "Turn p50 / p95 | Wait outside the turn p95 | Harness CPU (mocks / generators) | Failures |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    by_users = {s["users"]: s for s in single["steps"]} if single else {}
+    light = light_load(single["steps"]) if single else None
+    for s in r["steps"]:
+        per = s["users"] / n
+        ref = by_users.get(per) if per.is_integer() else None
+        expected = round(ref["turns_per_s"] * n, 1) if ref else None
+        if expected is None:
+            scaling = "–"
+        elif light is not None and is_saturated(ref, light["turn_ms"]["p50"]):
+            scaling = "– (one process saturated here)"
+        else:
+            scaling = f"{s['turns_per_s'] / expected:.2f}"
+        out.append(
+            f"| {s['users']} | {per:g} | {s['turns_per_s']} | {expected if expected else '–'} | {scaling} | "
+            f"{', '.join(str(c) for c in s['app_cpu_pct_of_one_core'])} | {partial_share(s):.0%} | "
+            f"{pct(s['turn_ms'], ('p50', 'p95'))} | "
+            f"{ms(s['wait_ms']['p95'])} | {harness_cpu(s)} | {s['failures']} |"
         )
     return out + [""]
 
@@ -232,7 +374,7 @@ def main() -> None:
     lines = [
         "# Latency",
         "Generated by `bench/report.py` from the result files in `bench/results/`. Do not edit by hand: rerun "
-        "`make bench`, `make load` and `make report`.",
+        "`make bench`, `make load`, `make load-scaleout` and `make report`.",
         "",
         "Every figure below comes from a harness run on the machine named with it. Each section says which parts "
         "were real and which were mocked. No figure here involves a real LLM, STT or TTS provider unless its "
@@ -243,8 +385,12 @@ def main() -> None:
     if b := latest("bench"):
         lines += bench_section(*b)
         found = True
-    if load := latest("load"):
-        lines += load_section(*load)
+    single = latest_load(scale_out=False)
+    if single:
+        lines += load_section(*single)
+        found = True
+    if scaled := latest_load(scale_out=True):
+        lines += scale_out_section(*scaled, single[1] if single else None)
         found = True
     if ev := latest("evals"):
         lines += evals_section(*ev)

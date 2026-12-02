@@ -1,0 +1,929 @@
+{
+  "kind": "load",
+  "date": "2026-12-02T10:36:07+00:00",
+  "git_commit": "0ba28c6",
+  "git_dirty": true,
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "Apple M4",
+    "cpus": 10,
+    "python": "3.12.16"
+  },
+  "labels": {
+    "llm": "scripted-mock, simulated timing (first token 0.35 s, then a word every 20 ms)",
+    "backends": "mock systems in a separate server process (3 workers) over loopback HTTP, synthetic latency",
+    "providers": "none (no STT, TTS or LLM provider involved)",
+    "app": "1 app process(es), started as `make run` starts the app (uvicorn, one event loop each), INFO logs to a file; event loop asyncio in every server",
+    "load_generators": "4 separate processes; each customer makes back-to-back visits: sign in, open the chat WebSocket, then 3 read-only journeys from the packs' evals in one session"
+  },
+  "apps": 1,
+  "journeys_per_visit": 3,
+  "nice": 0,
+  "mock_processes_measured": 5,
+  "step_s": 30.0,
+  "think_s": 3.0,
+  "steps": [
+    {
+      "users": 1,
+      "apps": 1,
+      "wall_s": 31.6,
+      "turns": 5,
+      "turns_per_s": 0.2,
+      "app_cpu_pct_of_one_core": [
+        0.7
+      ],
+      "app_cpu_ms_per_turn": 46.0,
+      "turn_ms": {
+        "n": 5,
+        "p50": 1608.7,
+        "p95": 2758.0,
+        "p99": 2758.0,
+        "max": 2758.0
+      },
+      "first_text_ms": {
+        "n": 5,
+        "p50": 1095.5,
+        "p95": 1365.7,
+        "p99": 1365.7,
+        "max": 1365.7
+      },
+      "server_turn_ms": {
+        "n": 5,
+        "p50": 1607.3,
+        "p95": 2756.8,
+        "p99": 2756.8,
+        "max": 2756.8
+      },
+      "wait_ms": {
+        "n": 5,
+        "p50": 1.5,
+        "p95": 2.5,
+        "p99": 2.5,
+        "max": 2.5
+      },
+      "connect_ms": {
+        "n": 2,
+        "p50": 105.8,
+        "p95": 110.0,
+        "p99": 110.0,
+        "max": 110.0
+      },
+      "engine_added_ms": {
+        "n": 5,
+        "p50": 3.4,
+        "p95": 7.9,
+        "p99": 7.9,
+        "max": 7.9
+      },
+      "llm_ms": {
+        "n": 5,
+        "p50": 1068.6,
+        "p95": 2206.5,
+        "p99": 2206.5,
+        "max": 2206.5
+      },
+      "tool_wall_ms": {
+        "n": 5,
+        "p50": 434.5,
+        "p95": 562.2,
+        "p99": 562.2,
+        "max": 562.2
+      },
+      "backend_call_ms": {
+        "n": 13,
+        "p50": 168.2,
+        "p95": 393.1,
+        "p99": 393.1,
+        "max": 393.1
+      },
+      "traces_sampled": 5,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 0.3,
+      "mock_cpu_pct_total": 0.8,
+      "generator_cpu_pct_max": 0.2,
+      "limited_by_harness": false
+    },
+    {
+      "users": 10,
+      "apps": 1,
+      "wall_s": 35.7,
+      "turns": 61,
+      "turns_per_s": 1.7,
+      "app_cpu_pct_of_one_core": [
+        4.1
+      ],
+      "app_cpu_ms_per_turn": 24.3,
+      "turn_ms": {
+        "n": 61,
+        "p50": 1776.5,
+        "p95": 2525.9,
+        "p99": 2805.4,
+        "max": 2805.4
+      },
+      "first_text_ms": {
+        "n": 61,
+        "p50": 1218.9,
+        "p95": 1657.4,
+        "p99": 1790.7,
+        "max": 1790.7
+      },
+      "server_turn_ms": {
+        "n": 61,
+        "p50": 1776.0,
+        "p95": 2525.0,
+        "p99": 2804.3,
+        "max": 2804.3
+      },
+      "wait_ms": {
+        "n": 61,
+        "p50": 1.2,
+        "p95": 2.4,
+        "p99": 3.0,
+        "max": 3.0
+      },
+      "connect_ms": {
+        "n": 21,
+        "p50": 156.3,
+        "p95": 219.9,
+        "p99": 221.0,
+        "max": 221.0
+      },
+      "engine_added_ms": {
+        "n": 61,
+        "p50": 2.9,
+        "p95": 4.5,
+        "p99": 5.7,
+        "max": 5.7
+      },
+      "llm_ms": {
+        "n": 61,
+        "p50": 1331.8,
+        "p95": 2169.9,
+        "p99": 2192.3,
+        "max": 2192.3
+      },
+      "tool_wall_ms": {
+        "n": 61,
+        "p50": 546.1,
+        "p95": 736.0,
+        "p99": 851.3,
+        "max": 851.3
+      },
+      "backend_call_ms": {
+        "n": 224,
+        "p50": 231.5,
+        "p95": 489.3,
+        "p99": 638.5,
+        "max": 673.8
+      },
+      "traces_sampled": 61,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 0.5,
+      "mock_cpu_pct_total": 1.4,
+      "generator_cpu_pct_max": 0.5,
+      "limited_by_harness": false
+    },
+    {
+      "users": 50,
+      "apps": 1,
+      "wall_s": 35.4,
+      "turns": 317,
+      "turns_per_s": 9.0,
+      "app_cpu_pct_of_one_core": [
+        16.1
+      ],
+      "app_cpu_ms_per_turn": 18.0,
+      "turn_ms": {
+        "n": 317,
+        "p50": 1898.7,
+        "p95": 2698.3,
+        "p99": 2796.5,
+        "max": 2904.3
+      },
+      "first_text_ms": {
+        "n": 317,
+        "p50": 1212.3,
+        "p95": 1656.2,
+        "p99": 1774.9,
+        "max": 1972.0
+      },
+      "server_turn_ms": {
+        "n": 317,
+        "p50": 1897.6,
+        "p95": 2695.3,
+        "p99": 2795.0,
+        "max": 2903.6
+      },
+      "wait_ms": {
+        "n": 317,
+        "p50": 1.3,
+        "p95": 3.3,
+        "p99": 4.6,
+        "max": 5.7
+      },
+      "connect_ms": {
+        "n": 108,
+        "p50": 124.6,
+        "p95": 195.1,
+        "p99": 266.0,
+        "max": 297.7
+      },
+      "engine_added_ms": {
+        "n": 317,
+        "p50": 2.6,
+        "p95": 5.2,
+        "p99": 6.3,
+        "max": 7.4
+      },
+      "llm_ms": {
+        "n": 317,
+        "p50": 1327.6,
+        "p95": 2153.5,
+        "p99": 2168.5,
+        "max": 2204.5
+      },
+      "tool_wall_ms": {
+        "n": 317,
+        "p50": 511.2,
+        "p95": 816.5,
+        "p99": 913.6,
+        "max": 1140.9
+      },
+      "backend_call_ms": {
+        "n": 1096,
+        "p50": 224.3,
+        "p95": 523.3,
+        "p99": 665.8,
+        "max": 1002.2
+      },
+      "traces_sampled": 317,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 1.7,
+      "mock_cpu_pct_total": 3.4,
+      "generator_cpu_pct_max": 1.2,
+      "limited_by_harness": false
+    },
+    {
+      "users": 100,
+      "apps": 1,
+      "wall_s": 36.3,
+      "turns": 621,
+      "turns_per_s": 17.1,
+      "app_cpu_pct_of_one_core": [
+        24.2
+      ],
+      "app_cpu_ms_per_turn": 14.2,
+      "turn_ms": {
+        "n": 621,
+        "p50": 1926.6,
+        "p95": 2651.8,
+        "p99": 2814.8,
+        "max": 2861.5
+      },
+      "first_text_ms": {
+        "n": 621,
+        "p50": 1205.4,
+        "p95": 1681.2,
+        "p99": 1919.1,
+        "max": 2309.9
+      },
+      "server_turn_ms": {
+        "n": 621,
+        "p50": 1923.2,
+        "p95": 2648.4,
+        "p99": 2813.7,
+        "max": 2860.5
+      },
+      "wait_ms": {
+        "n": 621,
+        "p50": 1.2,
+        "p95": 3.3,
+        "p99": 4.4,
+        "max": 7.0
+      },
+      "connect_ms": {
+        "n": 211,
+        "p50": 127.6,
+        "p95": 198.4,
+        "p99": 224.1,
+        "max": 303.0
+      },
+      "engine_added_ms": {
+        "n": 621,
+        "p50": 2.4,
+        "p95": 4.9,
+        "p99": 7.0,
+        "max": 13.7
+      },
+      "llm_ms": {
+        "n": 621,
+        "p50": 1326.0,
+        "p95": 2144.9,
+        "p99": 2187.6,
+        "max": 2206.8
+      },
+      "tool_wall_ms": {
+        "n": 621,
+        "p50": 496.2,
+        "p95": 854.4,
+        "p99": 1121.6,
+        "max": 1513.7
+      },
+      "backend_call_ms": {
+        "n": 2079,
+        "p50": 220.2,
+        "p95": 544.0,
+        "p99": 763.5,
+        "max": 1332.2
+      },
+      "traces_sampled": 621,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 1.8,
+      "mock_cpu_pct_total": 4.3,
+      "generator_cpu_pct_max": 1.9,
+      "limited_by_harness": false
+    },
+    {
+      "users": 250,
+      "apps": 1,
+      "wall_s": 36.6,
+      "turns": 1549,
+      "turns_per_s": 42.3,
+      "app_cpu_pct_of_one_core": [
+        40.9
+      ],
+      "app_cpu_ms_per_turn": 9.7,
+      "turn_ms": {
+        "n": 1549,
+        "p50": 1947.4,
+        "p95": 2703.5,
+        "p99": 2880.1,
+        "max": 2981.0
+      },
+      "first_text_ms": {
+        "n": 1549,
+        "p50": 1251.7,
+        "p95": 1737.1,
+        "p99": 1884.3,
+        "max": 2247.2
+      },
+      "server_turn_ms": {
+        "n": 1549,
+        "p50": 1944.5,
+        "p95": 2702.5,
+        "p99": 2878.7,
+        "max": 2970.5
+      },
+      "wait_ms": {
+        "n": 1549,
+        "p50": 1.3,
+        "p95": 6.8,
+        "p99": 33.6,
+        "max": 100.5
+      },
+      "connect_ms": {
+        "n": 523,
+        "p50": 136.3,
+        "p95": 259.7,
+        "p99": 323.2,
+        "max": 395.1
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 2.1,
+        "p95": 7.7,
+        "p99": 13.7,
+        "max": 79.0
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 1466.1,
+        "p95": 2135.0,
+        "p99": 2269.8,
+        "max": 2280.7
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 509.1,
+        "p95": 839.6,
+        "p99": 1067.0,
+        "max": 1448.0
+      },
+      "backend_call_ms": {
+        "n": 3496,
+        "p50": 224.9,
+        "p95": 532.2,
+        "p99": 741.8,
+        "max": 1268.1
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 2.9,
+      "mock_cpu_pct_total": 6.1,
+      "generator_cpu_pct_max": 3.2,
+      "limited_by_harness": false
+    },
+    {
+      "users": 300,
+      "apps": 1,
+      "wall_s": 36.6,
+      "turns": 1694,
+      "turns_per_s": 46.2,
+      "app_cpu_pct_of_one_core": [
+        53.3
+      ],
+      "app_cpu_ms_per_turn": 11.5,
+      "turn_ms": {
+        "n": 1694,
+        "p50": 2207.4,
+        "p95": 4465.1,
+        "p99": 5146.4,
+        "max": 5634.3
+      },
+      "first_text_ms": {
+        "n": 1694,
+        "p50": 1396.7,
+        "p95": 2932.3,
+        "p99": 3936.1,
+        "max": 5369.2
+      },
+      "server_turn_ms": {
+        "n": 1694,
+        "p50": 2200.8,
+        "p95": 4456.1,
+        "p99": 5142.4,
+        "max": 5622.6
+      },
+      "wait_ms": {
+        "n": 1694,
+        "p50": 2.7,
+        "p95": 36.4,
+        "p99": 96.7,
+        "max": 181.7
+      },
+      "connect_ms": {
+        "n": 606,
+        "p50": 162.2,
+        "p95": 1668.9,
+        "p99": 2343.5,
+        "max": 2475.7
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 3.7,
+        "p95": 20.2,
+        "p99": 28.7,
+        "max": 181.9
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 1361.4,
+        "p95": 2320.1,
+        "p99": 2505.1,
+        "max": 2548.6
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 518.2,
+        "p95": 920.0,
+        "p99": 1150.3,
+        "max": 1587.6
+      },
+      "backend_call_ms": {
+        "n": 3423,
+        "p50": 240.8,
+        "p95": 560.7,
+        "p99": 774.5,
+        "max": 1260.9
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 0,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 3.2,
+      "mock_cpu_pct_total": 6.8,
+      "generator_cpu_pct_max": 3.9,
+      "limited_by_harness": false
+    },
+    {
+      "users": 350,
+      "apps": 1,
+      "wall_s": 38.9,
+      "turns": 1659,
+      "turns_per_s": 42.7,
+      "app_cpu_pct_of_one_core": [
+        64.3
+      ],
+      "app_cpu_ms_per_turn": 15.1,
+      "turn_ms": {
+        "n": 1659,
+        "p50": 3418.8,
+        "p95": 6588.9,
+        "p99": 7626.7,
+        "max": 9119.7
+      },
+      "first_text_ms": {
+        "n": 1659,
+        "p50": 2186.5,
+        "p95": 5250.7,
+        "p99": 6281.2,
+        "max": 8503.7
+      },
+      "server_turn_ms": {
+        "n": 1659,
+        "p50": 3387.1,
+        "p95": 6537.8,
+        "p99": 7593.1,
+        "max": 8909.9
+      },
+      "wait_ms": {
+        "n": 1659,
+        "p50": 25.2,
+        "p95": 65.7,
+        "p99": 225.6,
+        "max": 305.8
+      },
+      "connect_ms": {
+        "n": 680,
+        "p50": 398.5,
+        "p95": 2352.8,
+        "p99": 2504.9,
+        "max": 2607.9
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 37.2,
+        "p95": 98.3,
+        "p99": 142.1,
+        "max": 323.1
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 2019.5,
+        "p95": 4264.9,
+        "p99": 5200.1,
+        "max": 6547.7
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 820.3,
+        "p95": 3747.1,
+        "p99": 4890.8,
+        "max": 5640.8
+      },
+      "backend_call_ms": {
+        "n": 3358,
+        "p50": 363.3,
+        "p95": 1412.0,
+        "p99": 1851.5,
+        "max": 2065.1
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 72,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 3.3,
+      "mock_cpu_pct_total": 6.7,
+      "generator_cpu_pct_max": 4.2,
+      "limited_by_harness": false
+    },
+    {
+      "users": 400,
+      "apps": 1,
+      "wall_s": 37.5,
+      "turns": 1429,
+      "turns_per_s": 38.1,
+      "app_cpu_pct_of_one_core": [
+        63.2
+      ],
+      "app_cpu_ms_per_turn": 16.6,
+      "turn_ms": {
+        "n": 1429,
+        "p50": 5282.3,
+        "p95": 9095.2,
+        "p99": 10154.9,
+        "max": 10805.6
+      },
+      "first_text_ms": {
+        "n": 1429,
+        "p50": 4013.4,
+        "p95": 7373.7,
+        "p99": 8674.4,
+        "max": 9890.4
+      },
+      "server_turn_ms": {
+        "n": 1429,
+        "p50": 5202.5,
+        "p95": 9037.0,
+        "p99": 10100.5,
+        "max": 10773.3
+      },
+      "wait_ms": {
+        "n": 1429,
+        "p50": 51.2,
+        "p95": 160.2,
+        "p99": 369.3,
+        "max": 416.1
+      },
+      "connect_ms": {
+        "n": 548,
+        "p50": 1100.0,
+        "p95": 2726.7,
+        "p99": 2873.4,
+        "max": 2914.0
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 60.9,
+        "p95": 131.6,
+        "p99": 165.8,
+        "max": 438.0
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 2273.0,
+        "p95": 5204.1,
+        "p99": 6086.4,
+        "max": 7322.6
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 1978.1,
+        "p95": 4867.8,
+        "p99": 5738.7,
+        "max": 7861.9
+      },
+      "backend_call_ms": {
+        "n": 3082,
+        "p50": 522.1,
+        "p95": 1695.0,
+        "p99": 1939.3,
+        "max": 2098.0
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 477,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 2.9,
+      "mock_cpu_pct_total": 5.5,
+      "generator_cpu_pct_max": 3.9,
+      "limited_by_harness": false
+    },
+    {
+      "users": 500,
+      "apps": 1,
+      "wall_s": 38.2,
+      "turns": 1512,
+      "turns_per_s": 39.6,
+      "app_cpu_pct_of_one_core": [
+        68.5
+      ],
+      "app_cpu_ms_per_turn": 17.3,
+      "turn_ms": {
+        "n": 1512,
+        "p50": 6349.2,
+        "p95": 12390.2,
+        "p99": 14375.6,
+        "max": 16809.7
+      },
+      "first_text_ms": {
+        "n": 1512,
+        "p50": 5299.7,
+        "p95": 8754.9,
+        "p99": 10318.6,
+        "max": 12838.9
+      },
+      "server_turn_ms": {
+        "n": 1512,
+        "p50": 6159.2,
+        "p95": 12308.1,
+        "p99": 14297.3,
+        "max": 16787.7
+      },
+      "wait_ms": {
+        "n": 1512,
+        "p50": 98.8,
+        "p95": 485.9,
+        "p99": 527.2,
+        "max": 571.4
+      },
+      "connect_ms": {
+        "n": 561,
+        "p50": 3092.4,
+        "p95": 3595.9,
+        "p99": 3858.2,
+        "max": 3898.9
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 142.9,
+        "p95": 238.4,
+        "p99": 507.1,
+        "max": 815.2
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 3250.0,
+        "p95": 7280.5,
+        "p99": 9235.9,
+        "max": 13970.3
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 2955.0,
+        "p95": 5942.9,
+        "p99": 7457.1,
+        "max": 8623.6
+      },
+      "backend_call_ms": {
+        "n": 2510,
+        "p50": 871.4,
+        "p95": 1899.0,
+        "p99": 2014.2,
+        "max": 2393.0
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 922,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 2.4,
+      "mock_cpu_pct_total": 4.8,
+      "generator_cpu_pct_max": 4.6,
+      "limited_by_harness": false
+    },
+    {
+      "users": 750,
+      "apps": 1,
+      "wall_s": 38.9,
+      "turns": 2623,
+      "turns_per_s": 67.5,
+      "app_cpu_pct_of_one_core": [
+        73.2
+      ],
+      "app_cpu_ms_per_turn": 10.9,
+      "turn_ms": {
+        "n": 2623,
+        "p50": 4561.0,
+        "p95": 9605.8,
+        "p99": 11993.9,
+        "max": 15083.9
+      },
+      "first_text_ms": {
+        "n": 2623,
+        "p50": 4164.1,
+        "p95": 6317.9,
+        "p99": 8188.2,
+        "max": 10409.8
+      },
+      "server_turn_ms": {
+        "n": 2623,
+        "p50": 4246.9,
+        "p95": 9483.7,
+        "p99": 11930.1,
+        "max": 14840.4
+      },
+      "wait_ms": {
+        "n": 2623,
+        "p50": 132.8,
+        "p95": 544.4,
+        "p99": 576.7,
+        "max": 704.0
+      },
+      "connect_ms": {
+        "n": 1195,
+        "p50": 2730.7,
+        "p95": 3417.3,
+        "p99": 3519.7,
+        "max": 3722.0
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 142.5,
+        "p95": 267.5,
+        "p99": 630.1,
+        "max": 691.9
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 1485.5,
+        "p95": 6722.4,
+        "p99": 7608.0,
+        "max": 9631.1
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 2190.2,
+        "p95": 4555.2,
+        "p99": 5363.7,
+        "max": 5973.7
+      },
+      "backend_call_ms": {
+        "n": 1439,
+        "p50": 624.3,
+        "p95": 1824.0,
+        "p99": 2019.0,
+        "max": 2128.7
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 2123,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 2.4,
+      "mock_cpu_pct_total": 4.6,
+      "generator_cpu_pct_max": 6.4,
+      "limited_by_harness": false
+    },
+    {
+      "users": 1000,
+      "apps": 1,
+      "wall_s": 38.5,
+      "turns": 3558,
+      "turns_per_s": 92.3,
+      "app_cpu_pct_of_one_core": [
+        76.2
+      ],
+      "app_cpu_ms_per_turn": 8.3,
+      "turn_ms": {
+        "n": 3558,
+        "p50": 3994.1,
+        "p95": 10004.6,
+        "p99": 12431.1,
+        "max": 17727.6
+      },
+      "first_text_ms": {
+        "n": 3558,
+        "p50": 3822.2,
+        "p95": 7376.9,
+        "p99": 9537.7,
+        "max": 12290.6
+      },
+      "server_turn_ms": {
+        "n": 3558,
+        "p50": 3722.5,
+        "p95": 9763.4,
+        "p99": 12328.5,
+        "max": 16915.9
+      },
+      "wait_ms": {
+        "n": 3558,
+        "p50": 202.5,
+        "p95": 850.7,
+        "p99": 897.3,
+        "max": 1465.5
+      },
+      "connect_ms": {
+        "n": 1531,
+        "p50": 3487.6,
+        "p95": 3997.4,
+        "p99": 4140.9,
+        "max": 5860.6
+      },
+      "engine_added_ms": {
+        "n": 1000,
+        "p50": 260.4,
+        "p95": 930.1,
+        "p99": 965.2,
+        "max": 1385.9
+      },
+      "llm_ms": {
+        "n": 1000,
+        "p50": 1572.0,
+        "p95": 7676.5,
+        "p99": 10169.9,
+        "max": 13167.5
+      },
+      "tool_wall_ms": {
+        "n": 1000,
+        "p50": 2180.3,
+        "p95": 4834.0,
+        "p99": 6130.6,
+        "max": 8527.0
+      },
+      "backend_call_ms": {
+        "n": 1013,
+        "p50": 951.5,
+        "p95": 1958.8,
+        "p99": 2046.4,
+        "max": 2719.1
+      },
+      "traces_sampled": 1000,
+      "partial_answers": 3328,
+      "failures": 0,
+      "failure_examples": [],
+      "mock_cpu_pct_max_worker": 1.9,
+      "mock_cpu_pct_total": 3.5,
+      "generator_cpu_pct_max": 8.7,
+      "limited_by_harness": false
+    }
+  ]
+}

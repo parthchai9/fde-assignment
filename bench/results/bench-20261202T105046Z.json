@@ -1,0 +1,3522 @@
+{
+  "kind": "bench",
+  "date": "2026-12-02T10:50:46+00:00",
+  "git_commit": "0ba28c6",
+  "git_dirty": true,
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "Apple M4",
+    "cpus": 10,
+    "python": "3.12.16"
+  },
+  "labels": {
+    "llm": "scripted-mock with zero latency: model time is excluded, not measured",
+    "backends": "mock systems over loopback HTTP in the same process; synthetic latency (log-normal around fixed bases, sigma 0.3, capped at 3x, seeded)",
+    "providers": "none (no STT, TTS or LLM provider involved)"
+  },
+  "n": 20,
+  "warmup": 3,
+  "failure_turns": 12,
+  "journeys": {
+    "cards/bill-higher": {
+      "question": "Why is my credit card bill higher this month?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 580.6,
+        "p95": 815.7,
+        "p99": 1445.4,
+        "max": 1445.4
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 579.5,
+        "p95": 814.7,
+        "p99": 1444.2,
+        "max": 1444.2
+      },
+      "backend_calls_per_turn": 3.0
+    },
+    "cards/bill-lower": {
+      "question": "Why is my credit card bill higher this month?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 587.1,
+        "p95": 753.7,
+        "p99": 768.9,
+        "max": 768.9
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 585.7,
+        "p95": 753.2,
+        "p99": 768.2,
+        "max": 768.2
+      },
+      "backend_calls_per_turn": 3.0
+    },
+    "cards/fees": {
+      "question": "What fees have I been charged?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 451.9,
+        "p95": 615.5,
+        "p99": 620.7,
+        "max": 620.7
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 451.1,
+        "p95": 615.0,
+        "p99": 620.0,
+        "max": 620.0
+      },
+      "backend_calls_per_turn": 5.0
+    },
+    "cards/waive-late-fee": {
+      "question": "Can you waive the late fee?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 970.0,
+        "p95": 1133.8,
+        "p99": 1164.5,
+        "max": 1164.5
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 969.3,
+        "p95": 1133.2,
+        "p99": 1163.8,
+        "max": 1163.8
+      },
+      "backend_calls_per_turn": 10.0
+    },
+    "cards/waive-refused-once-a-year": {
+      "question": "Can you waive the late fee?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 459.4,
+        "p95": 665.4,
+        "p99": 666.2,
+        "max": 666.2
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 458.6,
+        "p95": 664.6,
+        "p99": 665.5,
+        "max": 665.5
+      },
+      "backend_calls_per_turn": 5.0
+    },
+    "loans/j1-why-emi": {
+      "question": "My EMI went up this month. Why?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 741.8,
+        "p95": 1136.3,
+        "p99": 1172.8,
+        "max": 1172.8
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 741.2,
+        "p95": 1135.7,
+        "p99": 1172.0,
+        "max": 1172.0
+      },
+      "backend_calls_per_turn": 3.0
+    },
+    "loans/j1-prepay-50k": {
+      "question": "If I prepay \u20b950,000 today, how much interest would I save?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 261.5,
+        "p95": 470.6,
+        "p99": 620.7,
+        "max": 620.7
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 260.9,
+        "p95": 470.0,
+        "p99": 620.0,
+        "max": 620.0
+      },
+      "backend_calls_per_turn": 2.0
+    },
+    "loans/j1-follow-up-lower-emi": {
+      "question": "What about reducing the EMI instead?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 273.8,
+        "p95": 378.6,
+        "p99": 518.4,
+        "max": 518.4
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 272.8,
+        "p95": 377.8,
+        "p99": 517.5,
+        "max": 517.5
+      },
+      "backend_calls_per_turn": 2.0
+    },
+    "loans/j2-failed-payments": {
+      "question": "Did any of my EMI payments fail in the last 6 months?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 466.1,
+        "p95": 711.3,
+        "p99": 756.1,
+        "max": 756.1
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 464.8,
+        "p95": 710.0,
+        "p99": 754.9,
+        "max": 754.9
+      },
+      "backend_calls_per_turn": 3.0
+    },
+    "loans/j2-dispute": {
+      "question": "Please dispute that charge",
+      "turn_ms": {
+        "n": 20,
+        "p50": 487.6,
+        "p95": 623.5,
+        "p99": 650.2,
+        "max": 650.2
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 486.8,
+        "p95": 622.7,
+        "p99": 649.2,
+        "max": 649.2
+      },
+      "backend_calls_per_turn": 4.0
+    },
+    "loans/j3-options": {
+      "question": "What are my options to close the loan early?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 599.4,
+        "p95": 845.8,
+        "p99": 1147.3,
+        "max": 1147.3
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 598.3,
+        "p95": 844.9,
+        "p99": 1146.3,
+        "max": 1146.3
+      },
+      "backend_calls_per_turn": 5.0
+    },
+    "loans/j3-options-lock-in": {
+      "question": "Can I foreclose my loan without a penalty?",
+      "turn_ms": {
+        "n": 20,
+        "p50": 559.3,
+        "p95": 704.3,
+        "p99": 875.5,
+        "max": 875.5
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 558.6,
+        "p95": 703.7,
+        "p99": 874.7,
+        "max": 874.7
+      },
+      "backend_calls_per_turn": 5.0
+    },
+    "loans/j3-prepayment-request": {
+      "question": "Go ahead with a prepayment of \u20b950,000",
+      "turn_ms": {
+        "n": 20,
+        "p50": 272.4,
+        "p95": 478.6,
+        "p99": 485.0,
+        "max": 485.0
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 271.6,
+        "p95": 478.2,
+        "p99": 484.5,
+        "max": 484.5
+      },
+      "backend_calls_per_turn": 3.0
+    },
+    "loans/action-prepayment-submit": {
+      "question": "123456",
+      "turn_ms": {
+        "n": 20,
+        "p50": 541.7,
+        "p95": 913.8,
+        "p99": 1081.3,
+        "max": 1081.3
+      },
+      "first_text_ms": {
+        "n": 20,
+        "p50": 540.8,
+        "p95": 913.1,
+        "p99": 1080.7,
+        "max": 1080.7
+      },
+      "backend_calls_per_turn": 1.0
+    }
+  },
+  "stages": {
+    "engine_added_ms": {
+      "n": 280,
+      "p50": 1.1,
+      "p95": 1.9,
+      "p99": 2.4,
+      "max": 4.3
+    },
+    "grounding_check_ms": {
+      "n": 280,
+      "p50": 0.2,
+      "p95": 0.3,
+      "p99": 0.4,
+      "max": 0.4
+    },
+    "tool_wall_ms": {
+      "n": 280,
+      "p50": 515.7,
+      "p95": 985.2,
+      "p99": 1161.9,
+      "max": 1442.6
+    },
+    "llm_ms": {
+      "n": 280,
+      "p50": 1.2,
+      "p95": 1.9,
+      "p99": 2.2,
+      "max": 2.3
+    }
+  },
+  "backend_calls": {
+    "cards /cards": {
+      "n": 120,
+      "p50": 122.2,
+      "p95": 191.7,
+      "p99": 216.5,
+      "max": 240.1
+    },
+    "cards /cards/{id}/fees": {
+      "n": 80,
+      "p50": 210.9,
+      "p95": 299.7,
+      "p99": 345.7,
+      "max": 345.7
+    },
+    "cards /cards/{id}/statements": {
+      "n": 40,
+      "p50": 440.7,
+      "p95": 654.3,
+      "p99": 1356.5,
+      "max": 1356.5
+    },
+    "crm /customers/me": {
+      "n": 20,
+      "p50": 125.9,
+      "p95": 186.1,
+      "p99": 214.5,
+      "max": 214.5
+    },
+    "loans /loans": {
+      "n": 160,
+      "p50": 152.0,
+      "p95": 234.8,
+      "p99": 278.4,
+      "max": 304.1
+    },
+    "loans /loans/{id}/foreclosure-quote": {
+      "n": 40,
+      "p50": 396.9,
+      "p95": 655.0,
+      "p99": 1004.5,
+      "max": 1004.5
+    },
+    "loans /loans/{id}/rate-history": {
+      "n": 20,
+      "p50": 585.4,
+      "p95": 982.0,
+      "p99": 1019.2,
+      "max": 1019.2
+    },
+    "payments /accounts/{id}/charges/outstanding": {
+      "n": 40,
+      "p50": 205.5,
+      "p95": 327.6,
+      "p99": 369.0,
+      "max": 369.0
+    },
+    "payments /accounts/{id}/payments": {
+      "n": 160,
+      "p50": 299.1,
+      "p95": 488.6,
+      "p99": 567.9,
+      "max": 571.2
+    },
+    "policy /clauses/{id}": {
+      "n": 280,
+      "p50": 251.5,
+      "p95": 430.1,
+      "p99": 547.1,
+      "max": 617.1
+    },
+    "serviceops /requests": {
+      "n": 100,
+      "p50": 151.6,
+      "p95": 209.5,
+      "p99": 280.3,
+      "max": 297.2
+    },
+    "serviceops POST /requests": {
+      "n": 20,
+      "p50": 539.9,
+      "p95": 912.3,
+      "p99": 1079.9,
+      "max": 1079.9
+    }
+  },
+  "grounding_dropped": 0,
+  "turns_measured": 280,
+  "failures": [
+    {
+      "system": "loans",
+      "mode": "down",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 0.8,
+        "p95": 106.5,
+        "p99": 106.5,
+        "max": 106.5
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 0,
+        "unavailable": 12
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 111.1,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 0.7,
+        "p95": 1.2,
+        "p99": 1.2,
+        "max": 1.2
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 3.0,
+        "p95": 106.5,
+        "p99": 106.5,
+        "max": 106.5
+      },
+      "per_turn": [
+        {
+          "at_ms": 106.78829101379961,
+          "turn_ms": 106.482,
+          "first_text_ms": 106.2,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 110.01924995798618,
+          "turn_ms": 3.021,
+          "first_text_ms": 2.8,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 111.05912504717708,
+          "turn_ms": 0.882,
+          "first_text_ms": 0.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 112.11212503258139,
+          "turn_ms": 0.891,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 113.20812499616295,
+          "turn_ms": 0.898,
+          "first_text_ms": 0.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 114.11308299284428,
+          "turn_ms": 0.79,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 114.9024999467656,
+          "turn_ms": 0.692,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 115.67520804237574,
+          "turn_ms": 0.678,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 116.4403329603374,
+          "turn_ms": 0.671,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 117.20904102548957,
+          "turn_ms": 0.674,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 118.4991659829393,
+          "turn_ms": 1.183,
+          "first_text_ms": 1.0,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 119.32175001129508,
+          "turn_ms": 0.706,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "loans",
+      "mode": "slow",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 4451.5,
+        "p95": 4874.9,
+        "p99": 4874.9,
+        "max": 4874.9
+      },
+      "outcomes": {
+        "full": 6,
+        "partial": 0,
+        "unavailable": 6
+      },
+      "retries": 9,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 4451.5,
+        "p95": 4874.9,
+        "p99": 4874.9,
+        "max": 4874.9
+      },
+      "per_turn": [
+        {
+          "at_ms": 4875.134416972287,
+          "turn_ms": 4874.875,
+          "first_text_ms": 4874.4,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 7157.548249932006,
+          "turn_ms": 2282.133,
+          "first_text_ms": 2281.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 12013.848708942533,
+          "turn_ms": 4855.996,
+          "first_text_ms": 4855.6,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 16632.9106669873,
+          "turn_ms": 4618.723,
+          "first_text_ms": 4618.3,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 21084.72362498287,
+          "turn_ms": 4451.494,
+          "first_text_ms": 4450.8,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 23212.19520899467,
+          "turn_ms": 2127.216,
+          "first_text_ms": 2126.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 27961.83949999977,
+          "turn_ms": 4749.367,
+          "first_text_ms": 4749.0,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 31932.596166967414,
+          "turn_ms": 3970.471,
+          "first_text_ms": 3969.8,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 36755.518625024706,
+          "turn_ms": 4822.634,
+          "first_text_ms": 4822.3,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 40946.740375016816,
+          "turn_ms": 4190.808,
+          "first_text_ms": 4190.2,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 45632.750333985314,
+          "turn_ms": 4685.364,
+          "first_text_ms": 4685.3,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 47495.99554191809,
+          "turn_ms": 1862.833,
+          "first_text_ms": 1862.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "loans",
+      "mode": "flaky",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 771.0,
+        "p95": 1171.4,
+        "p99": 1171.4,
+        "max": 1171.4
+      },
+      "outcomes": {
+        "full": 11,
+        "partial": 0,
+        "unavailable": 1
+      },
+      "retries": 6,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 771.0,
+        "p95": 1171.4,
+        "p99": 1171.4,
+        "max": 1171.4
+      },
+      "per_turn": [
+        {
+          "at_ms": 921.5125000337139,
+          "turn_ms": 921.218,
+          "first_text_ms": 920.6,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1692.8435830632225,
+          "turn_ms": 771.016,
+          "first_text_ms": 770.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2579.2618329869583,
+          "turn_ms": 886.08,
+          "first_text_ms": 885.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3750.9850420756266,
+          "turn_ms": 1171.405,
+          "first_text_ms": 1170.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4776.763083063997,
+          "turn_ms": 1025.444,
+          "first_text_ms": 1024.8,
+          "outcome": "full",
+          "retries": 2,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5826.766917016357,
+          "turn_ms": 1049.686,
+          "first_text_ms": 1049.0,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6446.166625013575,
+          "turn_ms": 619.1,
+          "first_text_ms": 618.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6987.733583082445,
+          "turn_ms": 541.258,
+          "first_text_ms": 540.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 7860.301417065784,
+          "turn_ms": 872.291,
+          "first_text_ms": 871.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 8603.46524999477,
+          "turn_ms": 742.912,
+          "first_text_ms": 742.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 9190.47162507195,
+          "turn_ms": 586.678,
+          "first_text_ms": 586.0,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 9281.704417080618,
+          "turn_ms": 90.952,
+          "first_text_ms": 90.7,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "policy",
+      "mode": "down",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 829.1,
+        "p95": 1171.2,
+        "p99": 1171.2,
+        "max": 1171.2
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 12,
+        "unavailable": 0
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 2487.3,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 833.6,
+        "p95": 1171.2,
+        "p99": 1171.2,
+        "max": 1171.2
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 770.3,
+        "p95": 829.1,
+        "p99": 829.1,
+        "max": 829.1
+      },
+      "per_turn": [
+        {
+          "at_ms": 829.419458983466,
+          "turn_ms": 829.148,
+          "first_text_ms": 828.3,
+          "outcome": "partial",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 1600.042083999142,
+          "turn_ms": 770.331,
+          "first_text_ms": 769.6,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 2487.263958901167,
+          "turn_ms": 886.926,
+          "first_text_ms": 885.9,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 3658.7282919790596,
+          "turn_ms": 1171.217,
+          "first_text_ms": 1170.8,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 4492.560209007934,
+          "turn_ms": 833.616,
+          "first_text_ms": 832.7,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 5417.068291921169,
+          "turn_ms": 924.198,
+          "first_text_ms": 923.4,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 6035.472791991197,
+          "turn_ms": 618.12,
+          "first_text_ms": 617.3,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 6578.075791941956,
+          "turn_ms": 542.335,
+          "first_text_ms": 541.6,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 7453.143999911845,
+          "turn_ms": 874.767,
+          "first_text_ms": 873.8,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 8199.590333970264,
+          "turn_ms": 746.151,
+          "first_text_ms": 745.4,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 8681.13841698505,
+          "turn_ms": 481.278,
+          "first_text_ms": 480.5,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 9754.803291987628,
+          "turn_ms": 1073.411,
+          "first_text_ms": 1072.7,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "policy",
+      "mode": "slow",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 1084.9,
+        "p95": 1478.0,
+        "p99": 1478.0,
+        "max": 1478.0
+      },
+      "outcomes": {
+        "full": 12,
+        "partial": 0,
+        "unavailable": 0
+      },
+      "retries": 0,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 1084.9,
+        "p95": 1478.0,
+        "p99": 1478.0,
+        "max": 1478.0
+      },
+      "per_turn": [
+        {
+          "at_ms": 829.8958330415189,
+          "turn_ms": 829.624,
+          "first_text_ms": 829.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1606.5232080873102,
+          "turn_ms": 776.308,
+          "first_text_ms": 775.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2624.800582998432,
+          "turn_ms": 1017.992,
+          "first_text_ms": 1017.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3999.871416017413,
+          "turn_ms": 1374.755,
+          "first_text_ms": 1374.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5265.678416006267,
+          "turn_ms": 1265.515,
+          "first_text_ms": 1264.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6713.0360410083085,
+          "turn_ms": 1447.065,
+          "first_text_ms": 1446.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 7973.266458022408,
+          "turn_ms": 1259.939,
+          "first_text_ms": 1259.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 8729.291833005846,
+          "turn_ms": 755.739,
+          "first_text_ms": 755.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 9604.73100002855,
+          "turn_ms": 875.164,
+          "first_text_ms": 874.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 11083.014500094578,
+          "turn_ms": 1478.012,
+          "first_text_ms": 1477.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 12384.008583030663,
+          "turn_ms": 1300.716,
+          "first_text_ms": 1300.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 13469.199000042863,
+          "turn_ms": 1084.891,
+          "first_text_ms": 1084.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "policy",
+      "mode": "flaky",
+      "question": "My EMI went up this month. Why?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 828.5,
+        "p95": 1171.8,
+        "p99": 1171.8,
+        "max": 1171.8
+      },
+      "outcomes": {
+        "full": 6,
+        "partial": 6,
+        "unavailable": 0
+      },
+      "retries": 2,
+      "breaker_open_from_turn": 9,
+      "breaker_open_after_ms": 7465.0,
+      "fast_fail_turn_ms": {
+        "n": 4,
+        "p50": 746.6,
+        "p95": 1074.8,
+        "p99": 1074.8,
+        "max": 1074.8
+      },
+      "degraded_turn_ms": {
+        "n": 8,
+        "p50": 828.5,
+        "p95": 1171.8,
+        "p99": 1171.8,
+        "max": 1171.8
+      },
+      "per_turn": [
+        {
+          "at_ms": 828.7422501016408,
+          "turn_ms": 828.497,
+          "first_text_ms": 827.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1601.485750055872,
+          "turn_ms": 772.442,
+          "first_text_ms": 771.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2487.512292107567,
+          "turn_ms": 885.683,
+          "first_text_ms": 885.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3659.5566250616685,
+          "turn_ms": 1171.754,
+          "first_text_ms": 1171.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4498.051667003892,
+          "turn_ms": 838.215,
+          "first_text_ms": 837.4,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5423.446875065565,
+          "turn_ms": 925.082,
+          "first_text_ms": 924.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6042.611167067662,
+          "turn_ms": 618.846,
+          "first_text_ms": 618.0,
+          "outcome": "partial",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 6586.712917080149,
+          "turn_ms": 543.813,
+          "first_text_ms": 543.1,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 7464.963917038403,
+          "turn_ms": 877.963,
+          "first_text_ms": 877.1,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 8211.789500084706,
+          "turn_ms": 746.56,
+          "first_text_ms": 745.7,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 8693.9037500415,
+          "turn_ms": 481.791,
+          "first_text_ms": 480.9,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 9769.008833100088,
+          "turn_ms": 1074.811,
+          "first_text_ms": 1074.0,
+          "outcome": "partial",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "payments",
+      "mode": "down",
+      "question": "Did any of my EMI payments fail in the last 6 months?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 166.1,
+        "p95": 262.0,
+        "p99": 262.0,
+        "max": 262.0
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 0,
+        "unavailable": 12
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 526.1,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 161.0,
+        "p95": 262.0,
+        "p99": 262.0,
+        "max": 262.0
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 171.9,
+        "p95": 187.3,
+        "p99": 187.3,
+        "max": 187.3
+      },
+      "per_turn": [
+        {
+          "at_ms": 172.17008292209357,
+          "turn_ms": 171.916,
+          "first_text_ms": 171.6,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 359.7103749634698,
+          "turn_ms": 187.287,
+          "first_text_ms": 187.0,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 526.0940419975668,
+          "turn_ms": 166.132,
+          "first_text_ms": 165.8,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 680.6614169618115,
+          "turn_ms": 154.311,
+          "first_text_ms": 153.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 841.9337919913232,
+          "turn_ms": 161.031,
+          "first_text_ms": 160.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 953.2133749453351,
+          "turn_ms": 111.049,
+          "first_text_ms": 110.4,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1153.1094999518245,
+          "turn_ms": 199.66,
+          "first_text_ms": 199.3,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1306.5035829786211,
+          "turn_ms": 153.159,
+          "first_text_ms": 152.9,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1568.775292020291,
+          "turn_ms": 262.017,
+          "first_text_ms": 261.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1709.3104579253122,
+          "turn_ms": 140.263,
+          "first_text_ms": 139.9,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1888.061249977909,
+          "turn_ms": 178.527,
+          "first_text_ms": 178.1,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 2062.192791956477,
+          "turn_ms": 173.938,
+          "first_text_ms": 173.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "payments",
+      "mode": "slow",
+      "question": "Did any of my EMI payments fail in the last 6 months?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 1447.1,
+        "p95": 2018.1,
+        "p99": 2018.1,
+        "max": 2018.1
+      },
+      "outcomes": {
+        "full": 12,
+        "partial": 0,
+        "unavailable": 0
+      },
+      "retries": 0,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 1447.1,
+        "p95": 2018.1,
+        "p99": 2018.1,
+        "max": 2018.1
+      },
+      "per_turn": [
+        {
+          "at_ms": 1540.4055839171633,
+          "turn_ms": 1540.161,
+          "first_text_ms": 1538.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2691.886166925542,
+          "turn_ms": 1151.178,
+          "first_text_ms": 1149.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3538.660541991703,
+          "turn_ms": 846.506,
+          "first_text_ms": 845.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5318.437083973549,
+          "turn_ms": 1779.474,
+          "first_text_ms": 1778.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6526.275291922502,
+          "turn_ms": 1207.515,
+          "first_text_ms": 1206.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 8066.57062494196,
+          "turn_ms": 1539.994,
+          "first_text_ms": 1538.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 10085.003208951093,
+          "turn_ms": 2018.139,
+          "first_text_ms": 2016.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 11730.411791941151,
+          "turn_ms": 1645.096,
+          "first_text_ms": 1643.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 12639.657208928838,
+          "turn_ms": 908.941,
+          "first_text_ms": 907.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 13782.044124905951,
+          "turn_ms": 1142.086,
+          "first_text_ms": 1140.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 15247.537499992177,
+          "turn_ms": 1465.181,
+          "first_text_ms": 1463.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 16694.855749956332,
+          "turn_ms": 1447.055,
+          "first_text_ms": 1445.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "payments",
+      "mode": "flaky",
+      "question": "Did any of my EMI payments fail in the last 6 months?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 169.7,
+        "p95": 467.4,
+        "p99": 467.4,
+        "max": 467.4
+      },
+      "outcomes": {
+        "full": 1,
+        "partial": 0,
+        "unavailable": 11
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 4,
+      "breaker_open_after_ms": 1115.7,
+      "fast_fail_turn_ms": {
+        "n": 9,
+        "p50": 161.5,
+        "p95": 262.1,
+        "p99": 262.1,
+        "max": 262.1
+      },
+      "degraded_turn_ms": {
+        "n": 3,
+        "p50": 324.3,
+        "p95": 467.4,
+        "p99": 467.4,
+        "max": 467.4
+      },
+      "per_turn": [
+        {
+          "at_ms": 467.6570419687778,
+          "turn_ms": 467.42,
+          "first_text_ms": 466.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 792.1865420648828,
+          "turn_ms": 324.32,
+          "first_text_ms": 324.0,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 962.1438750764355,
+          "turn_ms": 169.713,
+          "first_text_ms": 169.4,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 1115.6541670206934,
+          "turn_ms": 153.272,
+          "first_text_ms": 152.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1277.3535000160336,
+          "turn_ms": 161.462,
+          "first_text_ms": 161.2,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1388.5960839688778,
+          "turn_ms": 110.986,
+          "first_text_ms": 110.3,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1589.9088750593364,
+          "turn_ms": 201.061,
+          "first_text_ms": 200.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 1744.0535000059754,
+          "turn_ms": 153.872,
+          "first_text_ms": 153.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 2006.3762089703232,
+          "turn_ms": 262.074,
+          "first_text_ms": 261.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 2147.450542077422,
+          "turn_ms": 140.81,
+          "first_text_ms": 140.4,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 2329.528333968483,
+          "turn_ms": 181.798,
+          "first_text_ms": 181.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 2506.1223750235513,
+          "turn_ms": 176.356,
+          "first_text_ms": 176.1,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "crm",
+      "mode": "down",
+      "question": "Go ahead with a prepayment of \u20b950,000",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 2.9,
+        "p95": 83.2,
+        "p99": 83.2,
+        "max": 83.2
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 0,
+        "unavailable": 12
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 92.4,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 2.8,
+        "p95": 27.4,
+        "p99": 27.4,
+        "max": 27.4
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 5.8,
+        "p95": 83.2,
+        "p99": 83.2,
+        "max": 83.2
+      },
+      "per_turn": [
+        {
+          "at_ms": 83.46804196480662,
+          "turn_ms": 83.204,
+          "first_text_ms": 83.0,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 89.46229191496968,
+          "turn_ms": 5.77,
+          "first_text_ms": 5.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 92.41399995516986,
+          "turn_ms": 2.761,
+          "first_text_ms": 2.3,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 95.46812495682389,
+          "turn_ms": 2.926,
+          "first_text_ms": 2.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 98.45974994823337,
+          "turn_ms": 2.849,
+          "first_text_ms": 2.3,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 102.68054192420095,
+          "turn_ms": 4.036,
+          "first_text_ms": 3.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 105.71525001432747,
+          "turn_ms": 2.904,
+          "first_text_ms": 2.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 107.85554198082536,
+          "turn_ms": 2.027,
+          "first_text_ms": 1.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 110.97779194824398,
+          "turn_ms": 3.018,
+          "first_text_ms": 2.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 138.5230419691652,
+          "turn_ms": 27.432,
+          "first_text_ms": 27.1,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 141.19908295106143,
+          "turn_ms": 2.549,
+          "first_text_ms": 2.2,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 143.39716697577387,
+          "turn_ms": 2.091,
+          "first_text_ms": 1.8,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "crm",
+      "mode": "slow",
+      "question": "Go ahead with a prepayment of \u20b950,000",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 477.7,
+        "p95": 843.7,
+        "p99": 843.7,
+        "max": 843.7
+      },
+      "outcomes": {
+        "full": 12,
+        "partial": 0,
+        "unavailable": 0
+      },
+      "retries": 0,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 477.7,
+        "p95": 843.7,
+        "p99": 843.7,
+        "max": 843.7
+      },
+      "per_turn": [
+        {
+          "at_ms": 369.6822909405455,
+          "turn_ms": 369.405,
+          "first_text_ms": 368.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 744.2518749739975,
+          "turn_ms": 374.238,
+          "first_text_ms": 373.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1222.24416595418,
+          "turn_ms": 477.663,
+          "first_text_ms": 477.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1853.8455000380054,
+          "turn_ms": 631.272,
+          "first_text_ms": 630.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2697.8966660099104,
+          "turn_ms": 843.744,
+          "first_text_ms": 843.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3332.1124999783933,
+          "turn_ms": 633.878,
+          "first_text_ms": 633.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3764.112291042693,
+          "turn_ms": 431.648,
+          "first_text_ms": 431.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4363.4928750107065,
+          "turn_ms": 599.062,
+          "first_text_ms": 598.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5041.994040948339,
+          "turn_ms": 678.176,
+          "first_text_ms": 677.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5739.960665930994,
+          "turn_ms": 697.642,
+          "first_text_ms": 697.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6107.746375026181,
+          "turn_ms": 367.487,
+          "first_text_ms": 367.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6580.074416007847,
+          "turn_ms": 472.001,
+          "first_text_ms": 471.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "crm",
+      "mode": "flaky",
+      "question": "Go ahead with a prepayment of \u20b950,000",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 234.5,
+        "p95": 337.0,
+        "p99": 337.0,
+        "max": 337.0
+      },
+      "outcomes": {
+        "full": 11,
+        "partial": 0,
+        "unavailable": 1
+      },
+      "retries": 3,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 234.5,
+        "p95": 337.0,
+        "p99": 337.0,
+        "max": 337.0
+      },
+      "per_turn": [
+        {
+          "at_ms": 167.46245801914483,
+          "turn_ms": 167.198,
+          "first_text_ms": 166.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 389.5192079944536,
+          "turn_ms": 221.661,
+          "first_text_ms": 220.8,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 622.932791011408,
+          "turn_ms": 233.024,
+          "first_text_ms": 232.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 934.9305409705266,
+          "turn_ms": 311.669,
+          "first_text_ms": 310.9,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1222.8687499882653,
+          "turn_ms": 287.535,
+          "first_text_ms": 286.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1548.3719579642639,
+          "turn_ms": 325.069,
+          "first_text_ms": 324.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1816.7406249558553,
+          "turn_ms": 268.028,
+          "first_text_ms": 267.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1987.193166045472,
+          "turn_ms": 170.127,
+          "first_text_ms": 169.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2091.3032080279663,
+          "turn_ms": 103.802,
+          "first_text_ms": 103.5,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 2428.5916660446674,
+          "turn_ms": 336.998,
+          "first_text_ms": 336.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2720.7400409970433,
+          "turn_ms": 291.805,
+          "first_text_ms": 291.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2955.6224580155686,
+          "turn_ms": 234.544,
+          "first_text_ms": 233.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "cards",
+      "mode": "down",
+      "question": "Why is my credit card bill higher this month?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 0.7,
+        "p95": 94.9,
+        "p99": 94.9,
+        "max": 94.9
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 0,
+        "unavailable": 12
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 99.3,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 0.7,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 2.9,
+        "p95": 94.9,
+        "p99": 94.9,
+        "max": 94.9
+      },
+      "per_turn": [
+        {
+          "at_ms": 95.11487500276417,
+          "turn_ms": 94.852,
+          "first_text_ms": 94.4,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 98.21204200852662,
+          "turn_ms": 2.865,
+          "first_text_ms": 2.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 99.30779202841222,
+          "turn_ms": 0.929,
+          "first_text_ms": 0.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 100.24683305528015,
+          "turn_ms": 0.818,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 101.17062507197261,
+          "turn_ms": 0.803,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 102.0284170517698,
+          "turn_ms": 0.747,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 102.8121670242399,
+          "turn_ms": 0.689,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 103.61766698770225,
+          "turn_ms": 0.705,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 104.45962497033179,
+          "turn_ms": 0.733,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 105.597292073071,
+          "turn_ms": 1.023,
+          "first_text_ms": 0.8,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 106.32716701366007,
+          "turn_ms": 0.63,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 107.01887507457286,
+          "turn_ms": 0.605,
+          "first_text_ms": 0.4,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "cards",
+      "mode": "slow",
+      "question": "Why is my credit card bill higher this month?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 2310.4,
+        "p95": 4673.8,
+        "p99": 4673.8,
+        "max": 4673.8
+      },
+      "outcomes": {
+        "full": 10,
+        "partial": 0,
+        "unavailable": 2
+      },
+      "retries": 4,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 2310.4,
+        "p95": 4673.8,
+        "p99": 4673.8,
+        "max": 4673.8
+      },
+      "per_turn": [
+        {
+          "at_ms": 2148.7766249338165,
+          "turn_ms": 2148.51,
+          "first_text_ms": 2147.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4173.302833922207,
+          "turn_ms": 2024.227,
+          "first_text_ms": 2023.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 8847.39329200238,
+          "turn_ms": 4673.821,
+          "first_text_ms": 4673.4,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 10781.634166953154,
+          "turn_ms": 1933.976,
+          "first_text_ms": 1932.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 14878.596334019676,
+          "turn_ms": 4096.684,
+          "first_text_ms": 4095.6,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 16858.521791989915,
+          "turn_ms": 1979.646,
+          "first_text_ms": 1978.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 20722.888374933973,
+          "turn_ms": 3864.104,
+          "first_text_ms": 3862.6,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 25349.038459011354,
+          "turn_ms": 4625.849,
+          "first_text_ms": 4625.5,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "at_ms": 27528.255666955374,
+          "turn_ms": 2178.901,
+          "first_text_ms": 2177.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 30023.906750022434,
+          "turn_ms": 2495.339,
+          "first_text_ms": 2494.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 32685.55866694078,
+          "turn_ms": 2661.367,
+          "first_text_ms": 2660.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 34996.205874951556,
+          "turn_ms": 2310.367,
+          "first_text_ms": 2309.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "cards",
+      "mode": "flaky",
+      "question": "Why is my credit card bill higher this month?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 616.5,
+        "p95": 1553.6,
+        "p99": 1553.6,
+        "max": 1553.6
+      },
+      "outcomes": {
+        "full": 12,
+        "partial": 0,
+        "unavailable": 0
+      },
+      "retries": 5,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 616.5,
+        "p95": 1553.6,
+        "p99": 1553.6,
+        "max": 1553.6
+      },
+      "per_turn": [
+        {
+          "at_ms": 616.7604590300471,
+          "turn_ms": 616.475,
+          "first_text_ms": 615.5,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1134.693874977529,
+          "turn_ms": 517.666,
+          "first_text_ms": 516.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1969.6936249965802,
+          "turn_ms": 834.733,
+          "first_text_ms": 833.5,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2525.952917058021,
+          "turn_ms": 555.964,
+          "first_text_ms": 554.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2975.9583750274032,
+          "turn_ms": 449.704,
+          "first_text_ms": 448.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3556.45345908124,
+          "turn_ms": 580.204,
+          "first_text_ms": 579.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4180.624666973017,
+          "turn_ms": 623.889,
+          "first_text_ms": 622.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5734.528917004354,
+          "turn_ms": 1553.601,
+          "first_text_ms": 1552.3,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6280.208125011995,
+          "turn_ms": 545.392,
+          "first_text_ms": 544.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 7242.896000039764,
+          "turn_ms": 962.418,
+          "first_text_ms": 961.6,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 7907.043375074863,
+          "turn_ms": 663.896,
+          "first_text_ms": 662.6,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "http_503",
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 8541.504958993755,
+          "turn_ms": 634.172,
+          "first_text_ms": 633.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok",
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "serviceops",
+      "mode": "down",
+      "question": "What's the status of my requests?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 0.8,
+        "p95": 104.2,
+        "p99": 104.2,
+        "max": 104.2
+      },
+      "outcomes": {
+        "full": 0,
+        "partial": 0,
+        "unavailable": 12
+      },
+      "retries": 1,
+      "breaker_open_from_turn": 3,
+      "breaker_open_after_ms": 108.5,
+      "fast_fail_turn_ms": {
+        "n": 10,
+        "p50": 0.8,
+        "p95": 0.9,
+        "p99": 0.9,
+        "max": 0.9
+      },
+      "degraded_turn_ms": {
+        "n": 2,
+        "p50": 2.8,
+        "p95": 104.2,
+        "p99": 104.2,
+        "max": 104.2
+      },
+      "per_turn": [
+        {
+          "at_ms": 104.40304200164974,
+          "turn_ms": 104.152,
+          "first_text_ms": 103.9,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 107.40345902740955,
+          "turn_ms": 2.783,
+          "first_text_ms": 2.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 108.45066700130701,
+          "turn_ms": 0.896,
+          "first_text_ms": 0.7,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 109.45400001946837,
+          "turn_ms": 0.866,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 110.38645904045552,
+          "turn_ms": 0.813,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 111.37191695161164,
+          "turn_ms": 0.863,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 112.28341702371836,
+          "turn_ms": 0.781,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 113.17637504544109,
+          "turn_ms": 0.771,
+          "first_text_ms": 0.6,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 113.95116697531193,
+          "turn_ms": 0.672,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 114.72383397631347,
+          "turn_ms": 0.673,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 115.54529203567654,
+          "turn_ms": 0.723,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        },
+        {
+          "at_ms": 116.34495900943875,
+          "turn_ms": 0.7,
+          "first_text_ms": 0.5,
+          "outcome": "unavailable",
+          "retries": 0,
+          "fast_failed": true,
+          "calls": [
+            "circuit_open"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "serviceops",
+      "mode": "slow",
+      "question": "What's the status of my requests?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 566.9,
+        "p95": 858.3,
+        "p99": 858.3,
+        "max": 858.3
+      },
+      "outcomes": {
+        "full": 12,
+        "partial": 0,
+        "unavailable": 0
+      },
+      "retries": 0,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 566.9,
+        "p95": 858.3,
+        "p99": 858.3,
+        "max": 858.3
+      },
+      "per_turn": [
+        {
+          "at_ms": 695.0263750040904,
+          "turn_ms": 694.792,
+          "first_text_ms": 694.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1402.7774999849498,
+          "turn_ms": 707.465,
+          "first_text_ms": 707.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1932.8905829461291,
+          "turn_ms": 529.846,
+          "first_text_ms": 529.3,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2311.251875013113,
+          "turn_ms": 378.066,
+          "first_text_ms": 377.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 2778.4349999856204,
+          "turn_ms": 466.869,
+          "first_text_ms": 466.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3456.5212910529226,
+          "turn_ms": 677.801,
+          "first_text_ms": 677.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 3907.09983301349,
+          "turn_ms": 450.282,
+          "first_text_ms": 449.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 4624.916875036433,
+          "turn_ms": 717.525,
+          "first_text_ms": 716.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 5483.455165987834,
+          "turn_ms": 858.267,
+          "first_text_ms": 857.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6000.732833053917,
+          "turn_ms": 517.017,
+          "first_text_ms": 516.7,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 6567.862750031054,
+          "turn_ms": 566.862,
+          "first_text_ms": 566.5,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 7278.128791018389,
+          "turn_ms": 709.985,
+          "first_text_ms": 709.6,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    {
+      "system": "serviceops",
+      "mode": "flaky",
+      "question": "What's the status of my requests?",
+      "turns": 12,
+      "turn_ms": {
+        "n": 12,
+        "p50": 138.8,
+        "p95": 218.6,
+        "p99": 218.6,
+        "max": 218.6
+      },
+      "outcomes": {
+        "full": 10,
+        "partial": 0,
+        "unavailable": 2
+      },
+      "retries": 3,
+      "breaker_open_from_turn": null,
+      "breaker_open_after_ms": null,
+      "fast_fail_turn_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "degraded_turn_ms": {
+        "n": 12,
+        "p50": 138.8,
+        "p95": 218.6,
+        "p99": 218.6,
+        "max": 218.6
+      },
+      "per_turn": [
+        {
+          "at_ms": 179.06849994324148,
+          "turn_ms": 178.8,
+          "first_text_ms": 178.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 361.80004198104143,
+          "turn_ms": 182.441,
+          "first_text_ms": 182.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 500.9220000356436,
+          "turn_ms": 138.832,
+          "first_text_ms": 138.4,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 616.0787499975413,
+          "turn_ms": 114.896,
+          "first_text_ms": 114.6,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 713.4792079450563,
+          "turn_ms": 97.164,
+          "first_text_ms": 96.8,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 834.2397500528023,
+          "turn_ms": 120.483,
+          "first_text_ms": 120.1,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1010.1324579445645,
+          "turn_ms": 175.578,
+          "first_text_ms": 175.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1127.8151669539511,
+          "turn_ms": 117.32,
+          "first_text_ms": 117.0,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1312.3964170226827,
+          "turn_ms": 184.305,
+          "first_text_ms": 183.9,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1375.8445420535281,
+          "turn_ms": 63.199,
+          "first_text_ms": 63.0,
+          "outcome": "unavailable",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "http_503"
+          ]
+        },
+        {
+          "at_ms": 1594.609749969095,
+          "turn_ms": 218.563,
+          "first_text_ms": 218.2,
+          "outcome": "full",
+          "retries": 0,
+          "fast_failed": false,
+          "calls": [
+            "ok"
+          ]
+        },
+        {
+          "at_ms": 1795.4758750274777,
+          "turn_ms": 200.558,
+          "first_text_ms": 200.0,
+          "outcome": "full",
+          "retries": 1,
+          "fast_failed": false,
+          "calls": [
+            "http_503",
+            "ok"
+          ]
+        }
+      ]
+    }
+  ]
+}
