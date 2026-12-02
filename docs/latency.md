@@ -5,8 +5,8 @@ Every figure below comes from a harness run on the machine named with it. Each s
 
 ## Mocked bench: journeys, stages, backend calls (`make bench`)
 
-- **Result file:** `bench/results/bench-20261202T105046Z.json`
-- **Run:** 2026-12-02T10:50:46+00:00, commit `0ba28c6` (uncommitted changes)
+- **Result file:** `bench/results/bench-20261202T120542Z.json`
+- **Run:** 2026-12-02T12:05:42+00:00, commit `9240dbd`
 - **Machine:** Apple M4, 10 CPUs, macOS-27.0.1-arm64-arm-64bit, Python 3.12.16
 - **LLM:** scripted-mock with zero latency: model time is excluded, not measured
 - **Backends:** mock systems over loopback HTTP in the same process; synthetic latency (log-normal around fixed bases, sigma 0.3, capped at 3x, seeded)
@@ -19,29 +19,29 @@ Turn time is the whole turn, from receiving the customer's text to the end of th
 
 | Journey | Question | Turn p50 / p95 / p99 | First sentence p50 / p95 | Backend calls |
 |---|---|---|---|---|
-| cards/bill-higher | Why is my credit card bill higher this month? | 581 / 816 / 1,445 | 580 / 815 | 3.0 |
-| cards/bill-lower | Why is my credit card bill higher this month? | 587 / 754 / 769 | 586 / 753 | 3.0 |
-| cards/fees | What fees have I been charged? | 452 / 616 / 621 | 451 / 615 | 5.0 |
-| cards/waive-late-fee | Can you waive the late fee? | 970 / 1,134 / 1,164 | 969 / 1,133 | 10.0 |
-| cards/waive-refused-once-a-year | Can you waive the late fee? | 459 / 665 / 666 | 459 / 665 | 5.0 |
-| loans/j1-why-emi | My EMI went up this month. Why? | 742 / 1,136 / 1,173 | 741 / 1,136 | 3.0 |
-| loans/j1-prepay-50k | If I prepay ₹50,000 today, how much interest would I save? | 262 / 471 / 621 | 261 / 470 | 2.0 |
-| loans/j1-follow-up-lower-emi | What about reducing the EMI instead? | 274 / 379 / 518 | 273 / 378 | 2.0 |
-| loans/j2-failed-payments | Did any of my EMI payments fail in the last 6 months? | 466 / 711 / 756 | 465 / 710 | 3.0 |
-| loans/j2-dispute | Please dispute that charge | 488 / 624 / 650 | 487 / 623 | 4.0 |
-| loans/j3-options | What are my options to close the loan early? | 599 / 846 / 1,147 | 598 / 845 | 5.0 |
-| loans/j3-options-lock-in | Can I foreclose my loan without a penalty? | 559 / 704 / 876 | 559 / 704 | 5.0 |
-| loans/j3-prepayment-request | Go ahead with a prepayment of ₹50,000 | 272 / 479 / 485 | 272 / 478 | 3.0 |
-| loans/action-prepayment-submit | 123456 | 542 / 914 / 1,081 | 541 / 913 | 1.0 |
+| cards/bill-higher | Why is my credit card bill higher this month? | 580 / 816 / 1,443 | 578 / 815 | 3.0 |
+| cards/bill-lower | Why is my credit card bill higher this month? | 586 / 755 / 772 | 585 / 754 | 3.0 |
+| cards/fees | What fees have I been charged? | 451 / 615 / 619 | 451 / 614 | 5.0 |
+| cards/waive-late-fee | Can you waive the late fee? | 968 / 1,131 / 1,167 | 968 / 1,131 | 10.0 |
+| cards/waive-refused-once-a-year | Can you waive the late fee? | 459 / 666 / 668 | 458 / 665 | 5.0 |
+| loans/j1-why-emi | My EMI went up this month. Why? | 742 / 1,137 / 1,171 | 741 / 1,136 | 3.0 |
+| loans/j1-prepay-50k | If I prepay ₹50,000 today, how much interest would I save? | 261 / 469 / 620 | 260 / 469 | 2.0 |
+| loans/j1-follow-up-lower-emi | What about reducing the EMI instead? | 273 / 378 / 517 | 272 / 377 | 2.0 |
+| loans/j2-failed-payments | Did any of my EMI payments fail in the last 6 months? | 465 / 708 / 756 | 464 / 707 | 3.0 |
+| loans/j2-dispute | Please dispute that charge | 486 / 623 / 647 | 485 / 622 | 4.0 |
+| loans/j3-options | What are my options to close the loan early? | 598 / 844 / 1,148 | 596 / 843 | 5.0 |
+| loans/j3-options-lock-in | Can I foreclose my loan without a penalty? | 560 / 702 / 874 | 559 / 702 | 5.0 |
+| loans/j3-prepayment-request | Go ahead with a prepayment of ₹50,000 | 273 / 477 / 485 | 273 / 476 | 3.0 |
+| loans/action-prepayment-submit | 123456 | 539 / 914 / 1,080 | 538 / 913 | 1.0 |
 
 ### Per stage, all measured turns (ms)
 
 | Stage | p50 / p95 / p99 | Max |
 |---|---|---|
-| Runtime-added (turn − model − waiting on tools) | 1.1 / 1.9 / 2.4 | 4.3 |
-| Number check (all sentences of a turn) | 0.2 / 0.3 / 0.4 | 0.4 |
-| Waiting on tools and action submits (wall clock, overlaps once) | 516 / 985 / 1,162 | 1,443 |
-| Model (scripted, zero latency) | 1.2 / 1.9 / 2.2 | 2.3 |
+| Runtime-added (turn − model − waiting on tools) | 1.1 / 1.9 / 2.1 | 3.5 |
+| Number check (all sentences of a turn) | 0.1 / 0.3 / 0.3 | 0.3 |
+| Waiting on tools and action submits (wall clock, overlaps once) | 515 / 983 / 1,164 | 1,440 |
+| Model (scripted, zero latency) | 1.2 / 1.8 / 2.0 | 2.1 |
 
 Sentences dropped by the number check: 0.
 
@@ -50,17 +50,17 @@ Sentences dropped by the number check: 0.
 | System and operation | N | p50 / p95 / p99 |
 |---|---|---|
 | cards /cards | 120 | 122 / 192 / 216 |
-| cards /cards/{id}/fees | 80 | 211 / 300 / 346 |
-| cards /cards/{id}/statements | 40 | 441 / 654 / 1,356 |
+| cards /cards/{id}/fees | 80 | 211 / 298 / 344 |
+| cards /cards/{id}/statements | 40 | 441 / 655 / 1,355 |
 | crm /customers/me | 20 | 126 / 186 / 214 |
-| loans /loans | 160 | 152 / 235 / 278 |
-| loans /loans/{id}/foreclosure-quote | 40 | 397 / 655 / 1,004 |
-| loans /loans/{id}/rate-history | 20 | 585 / 982 / 1,019 |
-| payments /accounts/{id}/charges/outstanding | 40 | 206 / 328 / 369 |
-| payments /accounts/{id}/payments | 160 | 299 / 489 / 568 |
-| policy /clauses/{id} | 280 | 252 / 430 / 547 |
-| serviceops /requests | 100 | 152 / 210 / 280 |
-| serviceops POST /requests | 20 | 540 / 912 / 1,080 |
+| loans /loans | 160 | 152 / 234 / 278 |
+| loans /loans/{id}/foreclosure-quote | 40 | 405 / 655 / 1,005 |
+| loans /loans/{id}/rate-history | 20 | 584 / 981 / 1,018 |
+| payments /accounts/{id}/charges/outstanding | 40 | 212 / 328 / 369 |
+| payments /accounts/{id}/payments | 160 | 298 / 490 / 567 |
+| policy /clauses/{id} | 280 | 253 / 428 / 549 |
+| serviceops /requests | 100 | 151 / 210 / 281 |
+| serviceops POST /requests | 20 | 538 / 912 / 1,078 |
 
 ## Failure behaviour (`make bench`, same run)
 
@@ -68,29 +68,29 @@ Each row: 12 consecutive turns (fresh conversations) after the fault is injected
 
 | System | Fault | Answers full / partial / unavailable | Retries | Breaker open from turn (after ms) | Fast-fail turn p50 / p95 | Other turns p50 / p95 |
 |---|---|---|---|---|---|---|
-| loans | down | 0 / 0 / 12 | 1 | 3 (111) | 0.7 / 1.2 | 3.0 / 106 |
-| loans | slow | 6 / 0 / 6 | 9 | – | – / – | 4,452 / 4,875 |
-| loans | flaky | 11 / 0 / 1 | 6 | – | – / – | 771 / 1,171 |
-| policy | down | 0 / 12 / 0 | 1 | 3 (2,487) | 834 / 1,171 | 770 / 829 |
-| policy | slow | 12 / 0 / 0 | 0 | – | – / – | 1,085 / 1,478 |
-| policy | flaky | 6 / 6 / 0 | 2 | 9 (7,465) | 747 / 1,075 | 828 / 1,172 |
-| payments | down | 0 / 0 / 12 | 1 | 3 (526) | 161 / 262 | 172 / 187 |
-| payments | slow | 12 / 0 / 0 | 0 | – | – / – | 1,447 / 2,018 |
-| payments | flaky | 1 / 0 / 11 | 1 | 4 (1,116) | 162 / 262 | 324 / 467 |
-| crm | down | 0 / 0 / 12 | 1 | 3 (92.4) | 2.8 / 27.4 | 5.8 / 83.2 |
-| crm | slow | 12 / 0 / 0 | 0 | – | – / – | 478 / 844 |
-| crm | flaky | 11 / 0 / 1 | 3 | – | – / – | 234 / 337 |
-| cards | down | 0 / 0 / 12 | 1 | 3 (99.3) | 0.7 / 1.0 | 2.9 / 94.9 |
-| cards | slow | 10 / 0 / 2 | 4 | – | – / – | 2,310 / 4,674 |
-| cards | flaky | 12 / 0 / 0 | 5 | – | – / – | 616 / 1,554 |
-| serviceops | down | 0 / 0 / 12 | 1 | 3 (108) | 0.8 / 0.9 | 2.8 / 104 |
+| loans | down | 0 / 0 / 12 | 1 | 3 (161) | 0.8 / 1.0 | 3.3 / 156 |
+| loans | slow | 6 / 0 / 6 | 9 | – | – / – | 4,422 / 4,894 |
+| loans | flaky | 11 / 0 / 1 | 6 | – | – / – | 772 / 1,171 |
+| policy | down | 0 / 12 / 0 | 1 | 3 (2,488) | 832 / 1,169 | 773 / 829 |
+| policy | slow | 12 / 0 / 0 | 0 | – | – / – | 1,087 / 1,476 |
+| policy | flaky | 6 / 6 / 0 | 2 | 9 (7,459) | 745 / 1,076 | 830 / 1,173 |
+| payments | down | 0 / 0 / 12 | 1 | 3 (571) | 161 / 260 | 188 / 215 |
+| payments | slow | 12 / 0 / 0 | 0 | – | – / – | 1,449 / 2,018 |
+| payments | flaky | 1 / 0 / 11 | 1 | 4 (1,112) | 162 / 260 | 324 / 466 |
+| crm | down | 0 / 0 / 12 | 1 | 3 (129) | 2.5 / 26.8 | 4.9 / 121 |
+| crm | slow | 12 / 0 / 0 | 0 | – | – / – | 480 / 843 |
+| crm | flaky | 11 / 0 / 1 | 3 | – | – / – | 256 / 337 |
+| cards | down | 0 / 0 / 12 | 1 | 3 (160) | 0.8 / 1.2 | 2.7 / 156 |
+| cards | slow | 10 / 0 / 2 | 4 | – | – / – | 2,309 / 4,682 |
+| cards | flaky | 12 / 0 / 0 | 5 | – | – / – | 623 / 1,546 |
+| serviceops | down | 0 / 0 / 12 | 1 | 3 (81.5) | 0.8 / 1.1 | 2.7 / 77.3 |
 | serviceops | slow | 12 / 0 / 0 | 0 | – | – / – | 567 / 858 |
-| serviceops | flaky | 10 / 0 / 2 | 3 | – | – / – | 139 / 219 |
+| serviceops | flaky | 10 / 0 / 2 | 3 | – | – / – | 152 / 290 |
 
 ## Load: concurrent conversations in one process (`make load`)
 
-- **Result file:** `bench/results/load-20261202T103607Z.json`
-- **Run:** 2026-12-02T10:36:07+00:00, commit `0ba28c6` (uncommitted changes)
+- **Result file:** `bench/results/load-20261202T121306Z.json`
+- **Run:** 2026-12-02T12:13:06+00:00, commit `9240dbd`
 - **Machine:** Apple M4, 10 CPUs, macOS-27.0.1-arm64-arm-64bit, Python 3.12.16
 - **LLM:** scripted-mock, simulated timing (first token 0.35 s, then a word every 20 ms)
 - **Backends:** mock systems in a separate server process (3 workers) over loopback HTTP, synthetic latency
@@ -110,19 +110,19 @@ Columns, all per step:
 
 | Conversations | Turns/s | App CPU (% of one core) | App CPU per turn (ms) | Partial | Turn p50 / p95 | First sentence p50 / p95 | Connect p50 / p95 | Wait outside the turn p95 / p99 | Runtime-added p50 / p95 / p99 | Harness CPU (mocks / generators) | Failures |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 0.2 | 0.7 | 46.0 | 0% | 1,609 / 2,758 | 1,096 / 1,366 | 106 / 110 | 2.5 / 2.5 | 3.4 / 7.9 / 7.9 | 0.3 / 0.2 | 0 |
-| 10 | 1.7 | 4.1 | 24.3 | 0% | 1,776 / 2,526 | 1,219 / 1,657 | 156 / 220 | 2.4 / 3.0 | 2.9 / 4.5 / 5.7 | 0.5 / 0.5 | 0 |
-| 50 | 9.0 | 16.1 | 18.0 | 0% | 1,899 / 2,698 | 1,212 / 1,656 | 125 / 195 | 3.3 / 4.6 | 2.6 / 5.2 / 6.3 | 1.7 / 1.2 | 0 |
-| 100 | 17.1 | 24.2 | 14.2 | 0% | 1,927 / 2,652 | 1,205 / 1,681 | 128 / 198 | 3.3 / 4.4 | 2.4 / 4.9 / 7.0 | 1.8 / 1.9 | 0 |
-| 250 | 42.3 | 40.9 | 9.7 | 0% | 1,947 / 2,704 | 1,252 / 1,737 | 136 / 260 | 6.8 / 33.6 | 2.1 / 7.7 / 13.7 | 2.9 / 3.2 | 0 |
-| 300 | 46.2 | 53.3 | 11.5 | 0% | 2,207 / 4,465 | 1,397 / 2,932 | 162 / 1,669 | 36.4 / 96.7 | 3.7 / 20.2 / 28.7 | 3.2 / 3.9 | 0 |
-| 350 | 42.7 | 64.3 | 15.1 | 4% | 3,419 / 6,589 | 2,186 / 5,251 | 398 / 2,353 | 65.7 / 226 | 37.2 / 98.3 / 142 | 3.3 / 4.2 | 0 |
-| 400 | 38.1 | 63.2 | 16.6 | 33% | 5,282 / 9,095 | 4,013 / 7,374 | 1,100 / 2,727 | 160 / 369 | 60.9 / 132 / 166 | 2.9 / 3.9 | 0 |
-| 500 | 39.6 | 68.5 | 17.3 | 61% | 6,349 / 12,390 | 5,300 / 8,755 | 3,092 / 3,596 | 486 / 527 | 143 / 238 / 507 | 2.4 / 4.6 | 0 |
-| 750 | 67.5 | 73.2 | 10.9 | 81% | 4,561 / 9,606 | 4,164 / 6,318 | 2,731 / 3,417 | 544 / 577 | 142 / 268 / 630 | 2.4 / 6.4 | 0 |
-| 1000 | 92.3 | 76.2 | 8.3 | 94% | 3,994 / 10,005 | 3,822 / 7,377 | 3,488 / 3,997 | 851 / 897 | 260 / 930 / 965 | 1.9 / 8.7 | 0 |
+| 1 | 0.2 | 0.6 | 38.0 | 0% | 1,875 / 2,617 | 1,063 / 1,633 | 106 / 118 | 2.2 / 2.2 | 2.6 / 3.7 / 3.7 | 0.2 / 0.3 | 0 |
+| 10 | 1.7 | 4.0 | 23.3 | 0% | 1,846 / 2,616 | 1,212 / 1,663 | 160 / 218 | 2.4 / 4.2 | 2.6 / 4.0 / 4.9 | 0.5 / 0.5 | 0 |
+| 50 | 9.0 | 15.8 | 17.5 | 0% | 1,880 / 2,706 | 1,215 / 1,638 | 126 / 193 | 3.3 / 4.1 | 2.6 / 4.7 / 6.7 | 1.8 / 1.2 | 0 |
+| 100 | 17.7 | 24.0 | 13.6 | 0% | 1,916 / 2,616 | 1,211 / 1,660 | 129 / 188 | 3.2 / 5.0 | 2.2 / 4.8 / 6.2 | 2.2 / 1.9 | 0 |
+| 250 | 43.3 | 41.5 | 9.6 | 0% | 1,918 / 2,725 | 1,253 / 1,749 | 140 / 306 | 8.2 / 37.3 | 2.1 / 8.1 / 14.7 | 2.7 / 3.3 | 0 |
+| 300 | 45.6 | 54.8 | 12.0 | 0% | 2,322 / 4,612 | 1,484 / 3,104 | 186 / 2,238 | 40.9 / 109 | 4.0 / 21.8 / 36.6 | 3.4 / 3.9 | 0 |
+| 350 | 38.5 | 61.9 | 16.1 | 15% | 3,968 / 8,466 | 2,756 / 6,579 | 333 / 2,649 | 133 / 280 | 33.8 / 172 / 208 | 3.1 / 3.9 | 0 |
+| 400 | 39.5 | 65.9 | 16.7 | 28% | 4,753 / 8,696 | 3,652 / 7,011 | 1,060 / 2,731 | 152 / 348 | 59.5 / 223 / 284 | 2.8 / 4.0 | 0 |
+| 500 | 40.9 | 68.4 | 16.7 | 50% | 6,129 / 11,506 | 4,758 / 8,014 | 2,328 / 2,925 | 326 / 442 | 126 / 175 / 450 | 2.9 / 4.4 | 0 |
+| 750 | 66.6 | 73.2 | 11.0 | 83% | 4,592 / 12,077 | 4,304 / 7,570 | 2,833 / 3,497 | 545 / 666 | 182 / 473 / 626 | 2.1 / 6.0 | 0 |
+| 1000 | 102.8 | 74.2 | 7.2 | 94% | 3,376 / 6,798 | 3,223 / 5,685 | 3,122 / 4,339 | 806 / 913 | 176 / 744 / 913 | 1.7 / 9.0 | 0 |
 
-Saturation rule: a step is saturated when its turn p50 is more than 25% above the light-load value (1,776 ms at 10 conversations), more than 1% of its answers are partial, or any conversation fails. The first saturated step is **350** conversations (turn p50 3,419 ms, 4% partial, 0 failed); the last step before it is **300** (46.2 turns/s, turn p50 2,207 ms, app CPU 53.3% of one core). So one app process saturates between 300 and 350 concurrent conversations on this machine.
+Saturation rule: a step is saturated when its turn p50 is more than 25% above the light-load value (1,846 ms at 10 conversations), more than 1% of its answers are partial, or any conversation fails. The first saturated step is **300** conversations (turn p50 2,322 ms, 0% partial, 0 failed); the last step before it is **250** (43.3 turns/s, turn p50 1,918 ms, app CPU 41.5% of one core). So one app process saturates between 250 and 300 concurrent conversations on this machine.
 
 ### Where turn time goes under load (from the sampled traces, ms)
 
@@ -130,22 +130,22 @@ The model is simulated: it sleeps before each word, so when the event loop runs 
 
 | Conversations | Model p50 | Waiting on tools p50 | Backend call p50 / p95 | Runtime-added p95 |
 |---|---|---|---|---|
-| 1 | 1,069 | 434 | 168 / 393 | 7.9 |
-| 10 | 1,332 | 546 | 232 / 489 | 4.5 |
-| 50 | 1,328 | 511 | 224 / 523 | 5.2 |
-| 100 | 1,326 | 496 | 220 / 544 | 4.9 |
-| 250 | 1,466 | 509 | 225 / 532 | 7.7 |
-| 300 | 1,361 | 518 | 241 / 561 | 20.2 |
-| 350 | 2,020 | 820 | 363 / 1,412 | 98.3 |
-| 400 | 2,273 | 1,978 | 522 / 1,695 | 132 |
-| 500 | 3,250 | 2,955 | 871 / 1,899 | 238 |
-| 750 | 1,486 | 2,190 | 624 / 1,824 | 268 |
-| 1000 | 1,572 | 2,180 | 952 / 1,959 | 930 |
+| 1 | 1,065 | 436 | 184 / 644 | 3.7 |
+| 10 | 1,330 | 502 | 226 / 454 | 4.0 |
+| 50 | 1,333 | 510 | 228 / 523 | 4.7 |
+| 100 | 1,328 | 497 | 218 / 538 | 4.8 |
+| 250 | 1,317 | 495 | 228 / 528 | 8.1 |
+| 300 | 1,426 | 520 | 240 / 557 | 21.8 |
+| 350 | 1,714 | 870 | 371 / 1,546 | 172 |
+| 400 | 1,926 | 1,637 | 496 / 1,657 | 223 |
+| 500 | 3,120 | 3,048 | 849 / 1,879 | 175 |
+| 750 | 1,590 | 2,215 | 727 / 1,851 | 473 |
+| 1000 | 1,651 | 113 | 487 / 1,790 | 744 |
 
 ## Scale-out: 2 app processes (`make load-scaleout`)
 
-- **Result file:** `bench/results/load-20261202T103915Z.json`
-- **Run:** 2026-12-02T10:39:15+00:00, commit `0ba28c6` (uncommitted changes)
+- **Result file:** `bench/results/load-20261202T121601Z.json`
+- **Run:** 2026-12-02T12:16:01+00:00, commit `9240dbd`
 - **Machine:** Apple M4, 10 CPUs, macOS-27.0.1-arm64-arm-64bit, Python 3.12.16
 - **LLM:** scripted-mock, simulated timing (first token 0.35 s, then a word every 20 ms)
 - **Backends:** mock systems in a separate server process (3 workers) over loopback HTTP, synthetic latency
@@ -158,10 +158,10 @@ The model is simulated: it sleeps before each word, so when the event loop runs 
 
 | Conversations | Per process | Turns/s | Expected | Scaling | App CPU each (% of one core) | Partial | Turn p50 / p95 | Wait outside the turn p95 | Harness CPU (mocks / generators) | Failures |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 100 | 50 | 17.3 | 18.0 | 0.96 | 12.7, 13.1 | 0% | 1,878 / 2,643 | 2.8 | 1.9 / 1.9 | 0 |
-| 500 | 250 | 83.1 | 84.6 | 0.98 | 42.8, 41.7 | 0% | 1,977 / 2,813 | 15.9 | 5.3 / 6.3 | 1 |
-| 600 | 300 | 75.2 | 92.4 | 0.81 | 57.1, 59.0 | 4% | 3,006 / 6,702 | 105 | 5.9 / 7.4 | 0 |
-| 800 | 400 | 74.6 | 76.2 | – (one process saturated here) | 63.7, 65.8 | 19% | 5,174 / 9,347 | 131 | 5.5 / 8.0 | 0 |
+| 100 | 50 | 17.4 | 18.0 | 0.97 | 13.3, 13.4 | 0% | 1,859 / 2,630 | 2.6 | 2.1 / 1.9 | 0 |
+| 500 | 250 | 83.5 | 86.6 | 0.96 | 42.5, 42.1 | 0% | 1,954 / 2,767 | 12.9 | 5.5 / 6.2 | 0 |
+| 600 | 300 | 77.4 | 91.2 | – (one process saturated here) | 56.9, 58.8 | 2% | 3,175 / 5,830 | 81.6 | 5.2 / 7.3 | 0 |
+| 800 | 400 | 75.5 | 79.0 | – (one process saturated here) | 65.7, 65.1 | 21% | 5,304 / 9,089 | 127 | 5.6 / 8.1 | 0 |
 
 ## Real model: check set and turn time (`bench/evals.py --llm gemini --save`)
 

@@ -365,11 +365,11 @@ From [latency.md](latency.md), generated from result files, so figures aren't re
   - Barge-in, until the bot's audio stops: 1,123 ms at p50.
   - The biggest contributor is the model and tool loop, usually two model round trips. Speech-to-text and speech synthesis are a few hundred ms each, per Pipecat's breakdown.
 - **Load.** The real app process, as `make run` starts it, with a scripted model on simulated timing. The mock systems and the simulated customers run in their own processes. Each customer signs in, opens the chat and asks a few questions.
-  - At 250 concurrent conversations: 42.3 turns/s, no partial answers, the runtime adding 7.7 ms at p95, and 9.7 ms of app CPU per turn.
-  - At 300: 46.2 turns/s, still no partial answers, with turn p50 up to 2,207 ms.
-  - At 350 it is saturated: turn p50 3,419 ms, and 4% of answers partial, because the busy process times out its own backend calls.
-  - So one process saturates between 300 and 350 conversations on this laptop.
-  - Two processes at 250 each give 83.1 turns/s, against 84.6 expected from one: they scale almost linearly. At 300 each they saturate, so the knee is a soft limit.
+  - At 250 concurrent conversations: 43.3 turns/s, no partial answers, the runtime adding 8.1 ms at p95, and 9.6 ms of app CPU per turn.
+  - At 300: 45.6 turns/s and still no partial answers, but turn p50 is up to 2,322 ms, just over the saturation rule's line (25% above light load).
+  - At 350 it is clearly saturated: turn p50 3,968 ms, and 15% of answers partial, because the busy process times out its own backend calls.
+  - So one process saturates at about 300 conversations on this laptop: between 250 and 300 by the rule. In the previous run 300 sat just under the line, so treat 250 as the safe load per process.
+  - Two processes at 250 each give 83.5 turns/s, against 86.6 expected from one: they scale almost linearly. At 300 each, 2% of answers come back partial, so the knee is a soft limit.
 - **Voice CPU.** The end-of-turn model costs 74.0 ms of CPU per check. Derived from that: about 28 concurrent calls per core for the two local voice models, pessimistic because the test audio pauses often.
 
 **What I'd change first:**
