@@ -27,6 +27,10 @@ class Settings(BaseSettings):
 
     # Backend resilience (ADR-0006). Starting values, not measurements; tune with the bench.
     call_timeout_s: float = 2.0
+    # Connections per backend system, all kept alive for reuse. httpx keeps only 20 alive by
+    # default: under load every call beyond that opened and closed a new TCP connection, and the
+    # load test showed the churn ending in connect timeouts while the backends were idle.
+    backend_pool_size: int = 100
     turn_budget_text_s: float = 10.0
     turn_budget_voice_s: float = 6.0
     breaker_failure_threshold: int = 3

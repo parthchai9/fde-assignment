@@ -108,7 +108,10 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None, store: 
                 for name, mock in mocks.items()
             }
         else:
-            clients = {name: httpx.AsyncClient(base_url=settings.system_base_url(name)) for name in mocks}
+            pool = httpx.Limits(
+                max_connections=settings.backend_pool_size, max_keepalive_connections=settings.backend_pool_size
+            )
+            clients = {name: httpx.AsyncClient(base_url=settings.system_base_url(name), limits=pool) for name in mocks}
         gateway = Gateway(
             clients,
             call_timeout_s=settings.call_timeout_s,
