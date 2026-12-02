@@ -50,7 +50,8 @@ make smoke        # end-to-end smoke test only
 make evals        # every pack's evals.yaml: tool selection, figures, grounding (scripted LLM: proves the harness, not model accuracy)
 uv run --env-file .env python bench/evals.py --llm gemini --pause-s 12 --save   # the same against Gemini (free tier: keep the pauses)
 make bench        # mocked latency bench: journeys, per-stage timings, failure matrix
-make load         # concurrency ramp in one process
+make load         # concurrency ramp against one app process (mocks and load generators in separate processes)
+make load-scaleout  # the same against 2 app processes
 make report       # regenerate docs/latency.md from bench/results/
 make lint
 make voice-check  # headless voice run against a running app: synthesized speech in, transcript and timings out (needs DEEPGRAM_API_KEY)
@@ -73,6 +74,7 @@ make voice-check  # headless voice run against a running app: synthesized speech
 
 ## Architecture and decisions
 - [Architecture and write-up](docs/architecture.md): diagrams, key decisions, failure modes, latency summary, production path, what was cut
+- [Stack](docs/stack.md): every service, package and tool, local or online, why it was picked, and what production uses instead
 - [Decision log](docs/decisions/README.md): ADRs 0001–0012
 - [Demo script](docs/demo.md): the live walkthrough, and where likely new requirements land in the code
 
